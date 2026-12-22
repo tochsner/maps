@@ -4,3 +4,42 @@ body,
   height: 100%;
   margin: 0;
 }
+
+.weather-attribution {
+  position: absolute;
+  z-index: 3;
+  bottom: 10px;
+  left: 10px;
+  /* leaves room for the attribution of the base map */
+  max-width: calc(100% - 480px);
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.8);
+  color: #333;
+  font: 500 12px/20px Fredoka, system-ui, sans-serif;
+}
+
+.weather-attribution a {
+  color: inherit;
+}
+
+.controls {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  left: 10px;
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+  color: #333;
+  font: 500 14px/20px Fredoka, system-ui, sans-serif;
+}
+
+.controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

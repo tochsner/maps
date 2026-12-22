@@ -16,33 +16,36 @@ const IDEAS = {
 
 export type IdeaId = keyof typeof IDEAS
 
+export type Idea = { id: IdeaId; text: Text; isVisible: boolean; isDone: boolean }
+
 const INTERVAL_MS = 30_000
 const SHOW_MS = 9_000
 
 /** Suggests something to do from time to time. Ideas that nobody followed come back once all were shown. */
 export function useIdeas(isActive: boolean) {
-  const [idea, setIdea] = useState<{ id: IdeaId; isVisible: boolean } | null>(null)
   const [waiting] = useState(() => {
     return (Object.keys(IDEAS) as IdeaId[])
       .map((id) => ({ id, luck: Math.random() }))
       .sort((a, b) => a.luck - b.luck)
       .map(({ id }) => id)
   })
-  const shown = useRef(new Set<IdeaId>())
+  // the first one waits quietly until it is time for the next
+  const [idea, setIdea] = useState({ id: waiting[0], isVisible: false, isDone: false })
+  const shown = useRef(new Set([waiting[0]]))
   const done = useRef(new Set<IdeaId>())
 
-  const isVisible = isActive && Boolean(idea?.isVisible)
+  const isVisible = isActive && idea.isVisible
   useEffect(() => {
     if (!isActive) return
     const timer = setTimeout(
       () => {
-        if (isVisible) return setIdea((current) => current && { ...current, isVisible: false })
+        if (isVisible) return setIdea((current) => ({ ...current, isVisible: false }))
         const open = waiting.filter((other) => !done.current.has(other))
         if (open.every((other) => shown.current.has(other))) shown.current.clear()
         const id = open.find((other) => !shown.current.has(other))
         if (!id) return
         shown.current.add(id)
-        setIdea({ id, isVisible: true })
+        setIdea({ id, isVisible: true, isDone: false })
       },
       isVisible ? SHOW_MS : INTERVAL_MS - SHOW_MS,
     )
@@ -52,7 +55,7 @@ export function useIdeas(isActive: boolean) {
   /** Someone had the idea themselves. */
   const finishIdea = useCallback((id: IdeaId) => {
     done.current.add(id)
-    setIdea((current) => (current?.id === id ? { ...current, isVisible: false } : current))
+    setIdea((current) => (current.id === id ? { ...current, isVisible: false, isDone: true } : current))
   }, [])
-  return { idea: idea && { id: idea.id, text: IDEAS[idea.id] as Text, isVisible }, finishIdea }
+  return { idea: { ...idea, text: IDEAS[idea.id], isVisible } as Idea, finishIdea }
 }

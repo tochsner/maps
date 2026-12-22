@@ -317,6 +317,24 @@
   cursor: pointer;
 }
 
+/* always as high as the longest idea, so that nothing below it jumps */
+.city-panel .idea {
+  min-height: 80px;
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.idea strong {
+  display: block;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.idea-done {
+  color: var(--muted);
+}
+
 .postcard-button {
   width: 100%;
   margin-top: 12px;

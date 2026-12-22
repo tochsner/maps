@@ -421,6 +421,7 @@ function App() {
         openPlaceCount={openPlaceCount}
         aircraftCount={aircraft.length}
         onVisit={visitCity}
+        idea={showIdeas ? idea : null}
         isPainting={isPainting}
         onSendPostcard={() => {
           finishIdea('postcard')
@@ -528,7 +529,7 @@ function App() {
       {loading.progress >= 1 && (
         <Hint text={t('Move around and zoom in to explore!', 'Beweg dich umher und zoom hinein, um die Stadt zu entdecken!')} isVisible={!hasExplored} />
       )}
-      {idea && <Hint key={idea.id} text={t(...idea.text)} isVisible={idea.isVisible} />}
+      <Hint key={idea.id} text={t(...idea.text)} isVisible={idea.isVisible} />
       {loading.isVisible && <LoadingScreen progress={loading.progress} isNight={isNight} />}
       <Credits />
     </div>

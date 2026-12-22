@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { CITIES, type City } from '../cities'
 import { getCityName, setLanguage, t, useLanguage, type Language } from '../i18n'
+import type { Idea } from '../storybook/useIdeas'
 import { HELLOS } from './conversations'
 import { formatTime } from './format'
 import type { CurrentWeather } from './useCurrentWeather'
@@ -17,13 +18,14 @@ type Props = {
   openPlaceCount: number
   aircraftCount: number
   onVisit: (city: City) => void
+  idea: Idea | null
   isPainting: boolean
   onSendPostcard: () => void
   children: ReactNode
 }
 
 /** Sums up the city at this moment. The settings go below as children. */
-export function CityPanel({ city, weather, now, vehicles, walkerCount, openPlaceCount, aircraftCount, ...props }: Props) {
+export function CityPanel({ city, weather, now, vehicles, walkerCount, openPlaceCount, aircraftCount, idea, ...props }: Props) {
   const movingCount = vehicles.filter((vehicle) => getCurrentLeg(vehicle, now)).length
 
   const language = useLanguage()
@@ -55,6 +57,12 @@ export function CityPanel({ city, weather, now, vehicles, walkerCount, openPlace
         <Count value={openPlaceCount} label={t('places to eat and drink open', 'offene Restaurants, Cafés und Bars')} />
         <Count value={aircraftCount} label={t('aircraft overhead', 'Flugzeuge am Himmel')} />
       </dl>
+      {idea && (
+        <p className={`idea ${idea.isDone ? 'idea-done' : ''}`}>
+          <strong>{idea.isDone ? t('✓ Done!', '✓ Geschafft!') : t('Try this', 'Probier mal')}</strong>
+          {t(...idea.text)}
+        </p>
+      )}
       <button type="button" className="postcard-button" disabled={props.isPainting} onClick={props.onSendPostcard}>
         {props.isPainting ? t('Painting…', 'Wird gemalt…') : t('Paint a postcard', 'Postkarte malen')}
       </button>

@@ -6,7 +6,7 @@ import { PbfReader } from 'pbf'
 import { CITIES, isInCity, type City, type CityId } from '../src/cities.ts'
 import { memoize } from './caches.ts'
 import { DiskCache } from './diskCache.ts'
-import { load, loadJson } from './web.ts'
+import { load } from './web.ts'
 
 export type Mode = 'tram' | 'train' | 'bus' | 'ship' | 'cableway' | 'walk'
 export type Position = [longitude: number, latitude: number]
@@ -382,7 +382,7 @@ const getLines = memoize(async (cityId) => {
 /** Reads all streets, paths and tracks of a city from the map tiles. */
 export async function loadStreetLines(cityId: CityId) {
   const { area } = CITIES.find(({ id }) => id === cityId)!
-  const { tiles } = await loadJson<{ tiles: string[] }>(TILES_URL)
+  const { tiles } = (await (await loadPatiently(TILES_URL))!.json()) as { tiles: string[] }
   const [west, north] = project([area.west, area.north]).map((value) => Math.floor(value / EXTENT))
   const [east, south] = project([area.east, area.south]).map((value) => Math.floor(value / EXTENT))
 
@@ -397,8 +397,7 @@ export async function loadStreetLines(cityId: CityId) {
 
 async function loadLines(template: string, column: number, row: number): Promise<Line[]> {
   const url = template.replace('{z}', `${ZOOM}`).replace('{x}', `${column}`).replace('{y}', `${row}`)
-  // a city has hundreds of tiles, of which one or the other fails
-  const response = await load(url).catch(() => load(url))
+  const response = await loadPatiently(url)
   if (!response) return []
 
   const layer = new VectorTile(new PbfReader(await response.arrayBuffer())).layers.transportation
@@ -418,6 +417,21 @@ async function loadLines(template: string, column: number, row: number): Promise
     }
   }
   return lines
+}
+
+const ATTEMPTS = 5
+const RETRY_MS = 2000
+
+/** Tries again after a while, because a city has hundreds of tiles, of which some fail at first. */
+async function loadPatiently(url: string) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await load(url)
+    } catch (error) {
+      if (attempt === ATTEMPTS) throw error
+      await new Promise((resolve) => setTimeout(resolve, RETRY_MS * attempt))
+    }
+  }
 }
 
 /** Cuts a segment at the border of its tile, where the segment of the next tile continues. */

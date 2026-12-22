@@ -5,7 +5,7 @@ const REFRESH_MS = 60_000
 const ENTRY_COUNT = 3
 
 // a concert is still worth a visit after it started
-const LATE_MINUTES: Record<VenueKind, number> = { cinema: 0, concert: 90 }
+const LATE_MINUTES: Record<VenueKind, number> = { cinema: 0, concert: 90, stage: 0 }
 
 export type Listing = {
   venue: Venue

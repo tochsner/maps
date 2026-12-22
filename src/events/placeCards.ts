@@ -9,6 +9,10 @@ export const VIDEO_WIDTH = 356
 export const VIDEO_HEIGHT = 200
 const CARD_PADDING = 10
 
+// space that the panels take up at the sides, unless the window is too narrow for a video between them
+const PANELS = { left: 285, right: 305 }
+const MIN_WIDTH_BETWEEN_PANELS = PANELS.left + PANELS.right + VIDEO_WIDTH + 2 * CARD_PADDING + 2 * GAP
+
 /**
  * Finds a free spot next to its icon for each card, earlier cards first.
  * Cards without a free spot are null.
@@ -50,20 +54,21 @@ function isOverlapping(a: Box, b: Box) {
   )
 }
 
-/** Enlarges a card to fit a video, away from its icon and within the viewport. */
+/** Enlarges a card to fit a video, away from its icon and between the panels at the sides. */
 export function placeVideoCard(icon: { x: number; y: number }, card: Box, viewport: { width: number; height: number }): Box {
   const width = VIDEO_WIDTH + 2 * CARD_PADDING
   const height = card.height + VIDEO_HEIGHT + CARD_PADDING
+  const panels = viewport.width >= MIN_WIDTH_BETWEEN_PANELS ? PANELS : { left: 0, right: 0 }
   const isLeft = card.left + card.width < icon.x
   const isAbove = card.top + card.height < icon.y
   return {
-    left: clamp(isLeft ? card.left + card.width - width : card.left, viewport.width - width),
-    top: clamp(isAbove ? card.top + card.height - height : card.top, viewport.height - height),
+    left: clamp(isLeft ? card.left + card.width - width : card.left, panels.left, viewport.width - panels.right - width),
+    top: clamp(isAbove ? card.top + card.height - height : card.top, 0, viewport.height - height),
     width,
     height,
   }
 }
 
-function clamp(value: number, max: number) {
-  return Math.max(GAP, Math.min(value, max - GAP))
+function clamp(value: number, min: number, max: number) {
+  return Math.max(min + GAP, Math.min(value, max - GAP))
 }

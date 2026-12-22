@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:vercel": "npm run build && node scripts/build-vercel.ts",
     "lint": "oxlint",
     "preview": "vite preview"
   },
@@ -18,8 +19,13 @@
     "@deck.gl/react": "^9.4.3",
     "@deck.gl/widgets": "^9.4.3",
     "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
     "@luma.gl/core": "^9.4.3",
+    "@mapbox/vector-tile": "^3.0.0",
+    "@vercel/functions": "^4.0.7",
     "maplibre-gl": "^6.23.1",
+    "opening_hours": "^3.16.0",
+    "pbf": "^5.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-map-gl": "^8.1.3"

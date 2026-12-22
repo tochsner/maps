@@ -1,0 +1,57 @@
+import OpeningHours from 'opening_hours'
+import { CITIES, isInCity, type City, type CityId } from '../src/cities.ts'
+import type { Place } from '../src/city/places.ts'
+import { cacheForToday, memoize } from './caches.ts'
+import storedPlaces from './places.json' with { type: 'json' }
+import { loadSights } from './sights.ts'
+
+const CACHE_MS = 60_000
+const ZURICH = CITIES.find(({ id }) => id === 'zurich')!
+
+// decide which public holidays apply
+const STATES: Record<CityId, string> = { zurich: 'Zürich', basel: 'Basel-Stadt', bern: 'Bern' }
+
+export type StoredPlace = Omit<Place, 'isOpen' | 'changesAt'> & { hours: string }
+
+const cache = new Map<CityId, { expires: number; places: Place[] }>()
+
+/** Returns places to eat and drink, markets, ice rinks and museums, and whether they are open right now. */
+export async function getPlaces(city: City): Promise<Place[]> {
+  const cached = cache.get(city.id)
+  if (cached && cached.expires >= Date.now()) return cached.places
+
+  const now = new Date()
+
+  // opening hours are evaluated in the time zone of the server
+  const swissNow = new Date(now.toLocaleString('sv-SE', { timeZone: 'Europe/Zurich' }).replace(' ', 'T'))
+  const shift = now.getTime() - swissNow.getTime()
+
+  const sights = city.id === 'zurich' ? parseHours(ZURICH, (await getZurichSights()) ?? []) : []
+  const places = [...(await loadFood(city.id)), ...sights].map(({ schedule, ...place }) => {
+    const change = schedule.getNextChange(swissNow)
+    return { ...place, isOpen: schedule.getState(swissNow), changesAt: change ? change.getTime() + shift : null }
+  })
+  cache.set(city.id, { expires: Date.now() + CACHE_MS, places })
+  return places
+}
+
+/** The places are a snapshot of OpenStreetMap, whose query servers are too slow for live requests. */
+const loadFood = memoize(async (cityId) => {
+  const stored = storedPlaces as unknown as StoredPlace[]
+  const city = CITIES.find(({ id }) => id === cityId)!
+  return parseHours(city, stored.filter(({ longitude, latitude }) => isInCity(city, [longitude, latitude])))
+})
+
+const getZurichSights = cacheForToday('sights', () => loadSights(ZURICH))
+
+function parseHours({ id, mainStation: [longitude, latitude] }: City, stored: StoredPlace[]) {
+  const location = { lat: `${latitude}`, lon: `${longitude}`, address: { country_code: 'ch', state: STATES[id] } }
+  return stored.flatMap(({ hours, ...place }) => {
+    try {
+      return [{ ...place, schedule: new OpeningHours(hours, location) }]
+    } catch {
+      // some opening hours are written in a way that cannot be interpreted
+      return []
+    }
+  })
+}

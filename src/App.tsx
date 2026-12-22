@@ -1,45 +1,159 @@
-import { useEffect, useState, type CSSProperties } from 'react'
-import type { MapViewState, Viewport } from '@deck.gl/core'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { FlyToInterpolator, type MapViewState, type PickingInfo, type Viewport } from '@deck.gl/core'
 import { TileLayer } from '@deck.gl/geo-layers'
 import { BitmapLayer } from '@deck.gl/layers'
-import { DeckGL } from '@deck.gl/react'
+import { DeckGL, type DeckGLRef } from '@deck.gl/react'
 import { setWorkerUrl } from 'maplibre-gl'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { Layer, Map } from 'react-map-gl/maplibre'
+import { Layer, Map, type MapRef } from 'react-map-gl/maplibre'
 import '@fontsource/fredoka/500.css'
+import '@fontsource/inter/500.css'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import { CITIES, findCity, type City } from './cities'
+import type { Aircraft } from './city/aircraft'
+import { BellLayer } from './city/BellLayer'
+import { AircraftLayer } from './city/AircraftLayer'
+import { CityPanel } from './city/CityPanel'
+import type { Crowd } from './city/crowds'
+import type { Position } from './city/geometry'
+import { CritterLayer } from './city/CritterLayer'
+import { getTooltip } from './city/getTooltip'
+import { WARM_DEGREES, type Conditions } from './city/conditions'
+import { formatTime } from './city/format'
+import { createGuestScenes } from './city/guests'
+import { HerePanel } from './city/HerePanel'
+import { createHereLayer, createPlaceLayers, createReachLayer, createStopLayer } from './city/layers'
+import { JourneyCard } from './city/JourneyCard'
+import { MusicLayer } from './city/MusicLayer'
+import { isSight, type Place } from './city/places'
+import { createStopScenes, createVenueScenes } from './city/scenes'
+import { StopCard } from './city/StopCard'
+import type { ReachedStreet, Stop, Transit } from './city/transit'
+import { useCurrentWeather } from './city/useCurrentWeather'
+import { useFootfall } from './city/useFootfall'
+import { useJourney } from './city/useJourney'
+import { useNow } from './city/useNow'
+import { createVisitScenes } from './city/visits'
+import { VehicleLayer } from './city/VehicleLayer'
+import { prepareVehicles } from './city/vehicles'
+import { WalkerLayer } from './city/WalkerLayer'
+import { createPredictedWalkers, createWalkers, placeWalker, setPace } from './city/walkers'
+import './city/city.css'
+import type { VenueKind } from './events/program'
 import { useListings } from './events/useListings'
 import { VenueMarkers } from './events/VenueMarkers'
-import { MAP_STYLE } from './style/mapStyle'
+import { getCityName, t, useLanguage } from './i18n'
+import { createPostcard } from './postcard/createPostcard'
+import { PostcardDialog } from './postcard/PostcardDialog'
+import { useSoundscape } from './sound/useSoundscape'
+import { createLandmarkLayer, createStoryLayers } from './storybook/layers'
+import { ExploreHint } from './storybook/ExploreHint'
+import { LoadingScreen } from './storybook/LoadingScreen'
+import { StoryCard } from './storybook/StoryCard'
+import type { Story } from './storybook/stories'
+import { useLoading } from './storybook/useLoading'
+import { MAP_STYLE, setLabelLanguage } from './style/mapStyle'
+import { getPersonTint, TINTS } from './tints'
 import { useRadarFrame } from './useRadarFrame'
+import { usePolled } from './usePolled'
+import { getSunAltitude, getSunDirection } from './watercolor/sun'
 import { WatercolorRenderer } from './watercolor/WatercolorRenderer'
+import { Credits } from './Credits'
+import { ViewObserver } from './ViewObserver'
+import { ZOOMS } from './zooms'
 
 setWorkerUrl(maplibreWorkerUrl)
 
 const FIRST_LABEL_LAYER_ID = 'waterway_line_label'
 
-const INITIAL_VIEW_STATE: MapViewState = {
-  // Zurich
-  longitude: 8.5417,
-  latitude: 47.3769,
-  zoom: 15,
-}
+const CLOSE_VIEW = { zoom: 14.6, pitch: 25, bearing: 0 }
+const FLIGHT_MS = 5000
+
+// close enough to see a single place and its guests, and to hear its music
+const SPOT_ZOOM = 18
+const SHORT_FLIGHT_MS = 2000
+
+// people hurry when it rains
+const RAIN_PACE = 1.35
+
+const CENTER_MERCATOR = toMercator(CITIES[0].mainStation)
+
+// the height of the sun in degrees below which the panels turn dark
+const DARK_ALTITUDE = -4
+
+const MINUTE = 60_000
+
+// keeps its identity, so that nothing is computed again while data is missing
+const NOTHING: never[] = []
+
+// everything lies on the ground, later layers go on top of earlier ones
+const FLAT_PARAMETERS = { depthCompare: 'always' } as const
 
 const NO_PADDING = { top: 0, bottom: 0, left: 0, right: 0 }
 const BASE_MAP_CSS: CSSProperties = { position: 'absolute', zIndex: -1 }
 
 function App() {
+  const language = useLanguage()
   const radarFrameUrl = useRadarFrame()
   const cinemas = useListings('cinema')
   const concerts = useListings('concert')
+  const stages = useListings('stage')
   const [showCinemas, setShowCinemas] = useState(true)
   const [showConcerts, setShowConcerts] = useState(true)
+  const [showStages, setShowStages] = useState(true)
+  const now = useNow()
+  const [city, setCity] = useState(CITIES[0])
+  const [startView, setStartView] = useState<MapViewState>(() => getCloseView(CITIES[0]))
+  const [zoom, setZoom] = useState(CLOSE_VIEW.zoom)
+  const [here, setHere] = useState(CITIES[0].mainStation)
+  const [hoveredStop, setHoveredStop] = useState<Stop | null>(null)
+  const [story, setStory] = useState<Story | null>(null)
+  const [viewport, setViewport] = useState<Viewport | null>(null)
+  const map = useRef<MapRef>(null)
+  const deck = useRef<DeckGLRef>(null)
+  const [isMapLoaded, setIsMapLoaded] = useState(false)
+  const [postcard, setPostcard] = useState<Blob | null>(null)
+  const [isPainting, setIsPainting] = useState(false)
+  const [hasExplored, setHasExplored] = useState(false)
+
+  useEffect(() => {
+    if (isMapLoaded) setLabelLanguage(map.current!.getMap(), language)
+  }, [language, isMapLoaded])
+
+  const transit = usePolled<Transit>(`/api/transit?city=${city.id}`, MINUTE)
+  const places = usePolled<Place[]>(`/api/places?city=${city.id}`, 5 * MINUTE) ?? NOTHING
+  const aircraft = usePolled<Aircraft[]>(`/api/aircraft?city=${city.id}`, MINUTE / 4) ?? NOTHING
+  const crowds = usePolled<Crowd[]>(city.id === 'zurich' ? '/api/crowds' : null, 5 * MINUTE)
+  const reach =
+    usePolled<ReachedStreet[]>(`/api/reach?longitude=${here[0].toFixed(5)}&latitude=${here[1].toFixed(5)}`, 60 * MINUTE) ??
+    NOTHING
+  const vehicles = useMemo(() => (transit ? prepareVehicles(transit) : []), [transit])
+  const footfall = useFootfall(viewport, zoom >= ZOOMS.icons)
+  const countedWalkers = useMemo(() => (crowds ? createWalkers(crowds) : []), [crowds])
+  const walkers = useMemo(() => [...countedWalkers, ...createPredictedWalkers(footfall)], [countedWalkers, footfall])
+  const walkerCount = useMemo(() => {
+    if (!viewport || zoom < ZOOMS.icons) return 0
+    const [west, south, east, north] = viewport.getBounds()
+    return walkers.filter((walker) => {
+      // where they started is close enough to where they are
+      const [longitude, latitude] = placeWalker(walker, 0)
+      return longitude > west && longitude < east && latitude > south && latitude < north
+    }).length
+  }, [walkers, viewport, zoom])
+  const weather = useCurrentWeather(city)
+  const openPlaceCount = useMemo(() => places.filter((place) => place.isOpen && !isSight(place)).length, [places])
+
   const [simulatedRain, setSimulatedRain] = useState(0)
   const [isWeatherLive, setIsWeatherLive] = useState(true)
   const [temperature, setTemperature] = useState(15)
   const [windSpeed, setWindSpeed] = useState(8)
   const [timeOffset, setTimeOffset] = useState(0)
   const [showRadar, setShowRadar] = useState(false)
+  const [hasSounds, setHasSounds] = useState(true)
+  const [volume, setVolume] = useState(1)
+  const [musicPlace, setMusicPlace] = useState<Place | null>(null)
+  const [activeVenueKind, setActiveVenueKind] = useState<VenueKind | null>(null)
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false)
   const [watercolor] = useState(() => new WatercolorRenderer())
 
   useEffect(() => watercolor.setRadarFrame(radarFrameUrl), [watercolor, radarFrameUrl])
@@ -49,11 +163,127 @@ function App() {
     watercolor.setSimulatedWeather(isWeatherLive ? null : { temperature, windEast: windSpeed, windSouth: 0 })
   }, [watercolor, isWeatherLive, temperature, windSpeed])
 
-  const listings = [
-    // venues whose concerts are over have nothing left to show
-    ...((showConcerts && concerts) || []).filter(({ entries }) => entries.length > 0),
-    ...((showCinemas && cinemas) || []),
-  ]
+  const listings = useMemo(
+    () => [
+      // venues whose events are over have nothing left to show
+      ...[...((showConcerts && concerts) || []), ...((showStages && stages) || [])].filter(({ entries }) => entries.length > 0),
+      ...((showCinemas && cinemas) || []),
+    ],
+    [showConcerts, concerts, showStages, stages, showCinemas, cinemas],
+  )
+
+  const isNight = getSunAltitude(CENTER_MERCATOR, getSunDirection(now + timeOffset * 60 * MINUTE)) < DARK_ALTITUDE
+  const currentTemperature = isWeatherLive ? (weather?.temperature ?? temperature) : temperature
+  const isWet = simulatedRain > 0.1 || Boolean(weather?.isRaining)
+  const conditions = useMemo((): Conditions => {
+    const isSnowing = isWet && currentTemperature <= 1
+    return { temperature: currentTemperature, isRaining: isWet && !isSnowing, isSnowing, isNight }
+  }, [currentTemperature, isWet, isNight])
+  useEffect(() => setPace(conditions.isRaining ? RAIN_PACE : 1), [conditions.isRaining])
+
+  const stopScenes = useMemo(() => createStopScenes(vehicles), [vehicles])
+  const currentMinute = Math.floor(now / MINUTE) * MINUTE
+  const venueScenes = useMemo(
+    () => createVenueScenes([...(cinemas ?? []), ...(concerts ?? []), ...(stages ?? [])], currentMinute),
+    [cinemas, concerts, stages, currentMinute],
+  )
+  const guestScenes = useMemo(() => createGuestScenes(places), [places])
+  const visitScenes = useMemo(
+    () => createVisitScenes(places, [...(cinemas ?? []), ...(concerts ?? []), ...(stages ?? [])]),
+    [places, cinemas, concerts, stages],
+  )
+  const scenes = useMemo(() => [...stopScenes, ...venueScenes, ...guestScenes, ...visitScenes], [stopScenes, venueScenes, guestScenes, visitScenes])
+
+  const { journey, start: startJourney, stop: stopJourney } = useJourney(places, listings)
+
+  const stations = useMemo(() => {
+    const trainStops = new Set(
+      (transit?.trips ?? []).filter(({ type }) => type === 'train').flatMap(({ legs }) => legs.map(({ stop }) => stop)),
+    )
+    return [...trainStops].map((i): Position => [transit!.stops[i].longitude, transit!.stops[i].latitude])
+  }, [transit])
+  useSoundscape({
+    isEnabled: hasSounds,
+    onMusic: setMusicPlace,
+    volume,
+    isVideoPlaying,
+    viewport,
+    map,
+    places,
+    vehicles,
+    stations,
+    rain: Math.max(simulatedRain, weather?.isRaining ? 0.6 : 0),
+    windSpeed: isWeatherLive ? (weather?.windSpeed ?? 0) : windSpeed,
+  })
+
+  const enterCity = (next: City) => {
+    setCity(next)
+    setHere(next.mainStation)
+  }
+  const visitCity = (next: City) => {
+    stopJourney()
+    enterCity(next)
+    flyTo(getCloseView(next), FLIGHT_MS)
+  }
+  const showPosition = ([longitude, latitude]: Position) => {
+    flyTo({ ...CLOSE_VIEW, longitude, latitude, zoom: Math.max(zoom, SPOT_ZOOM) }, SHORT_FLIGHT_MS)
+  }
+  const flyTo = (view: MapViewState, duration: number) => {
+    const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches
+    setStartView({ ...view, transitionInterpolator: new FlyToInterpolator(), transitionDuration: isStill ? 0 : duration })
+  }
+  const followView = ({ longitude, latitude, zoom, transitionDuration }: MapViewState) => {
+    setZoom(zoom)
+    // a flight already leads to its city
+    const next = transitionDuration ? undefined : findCity([longitude, latitude])
+    if (next && next !== city) enterCity(next)
+  }
+  const locate = (position: Position) => {
+    const next = findCity(position)
+    if (next) visitCity(next)
+    setHere(position)
+  }
+
+  const loading = useLoading([isMapLoaded, transit !== null, places.length > 0, weather !== null, cinemas !== null, concerts !== null])
+
+  const sendPostcard = async () => {
+    const base = map.current?.getMap()
+    if (!base || !deck.current?.deck) return
+    setIsPainting(true)
+    try {
+      const time = now + timeOffset * 60 * MINUTE
+      const weatherName = conditions.isSnowing ? t('snow', 'Schnee') : conditions.isRaining ? t('rain', 'Regen') : t('dry', 'trocken')
+      const note = `${formatTime(time)} · ${Math.round(conditions.temperature)} °C · ${weatherName}`
+      const date = new Date(time).toLocaleDateString('de-CH', { timeZone: 'Europe/Zurich' })
+      setPostcard(await createPostcard({ map: base, deck: deck.current.deck, city, note, date }))
+    } catch (error) {
+      console.warn('Could not paint the postcard:', error)
+    }
+    setIsPainting(false)
+  }
+
+  const showStop = ({ layer, object }: PickingInfo) => setHoveredStop(layer?.id === 'stops' ? object : null)
+  const selectSpot = ({ layer, object, coordinate }: PickingInfo, event: { srcEvent: Event }) => {
+    const isOnMarker = event.srcEvent.target instanceof Element && event.srcEvent.target.closest('.venue, .story-card, .journey-card')
+    if (isOnMarker) return
+    setStory(layer?.id === 'stories' ? object : null)
+
+    if (layer?.id === 'walkers' && object) void startJourney(object)
+
+    // drawings are part of the ground
+    const isGround = !layer || layer.id === 'landmarks'
+    if (coordinate && isGround) setHere([coordinate[0], coordinate[1]])
+  }
+
+  const missingProgram = t(' (no program loaded)', ' (kein Programm geladen)')
+
+  // the panels take on the color of what is open
+  const getActiveTint = () => {
+    if (journey) return getPersonTint(journey.walker.character.name)
+    if (story && zoom >= ZOOMS.legends) return TINTS[story.kind]
+    if (activeVenueKind) return TINTS[activeVenueKind]
+    return hoveredStop && zoom >= ZOOMS.icons ? TINTS.stop : undefined
+  }
 
   const layers = [
     new TileLayer<ImageBitmap>({
@@ -70,24 +300,81 @@ function App() {
         return new BitmapLayer(props, { image: data, bounds: [west, south, east, north] })
       },
     }),
+    createReachLayer(reach, zoom),
+    new BellLayer({ id: 'bells', visible: zoom >= ZOOMS.landmarks }),
+    createLandmarkLayer(zoom, isNight),
+    new CritterLayer({ id: 'critters', isNight, isWarm: conditions.temperature >= WARM_DEGREES, visible: zoom >= ZOOMS.landmarks }),
+    createStopLayer(transit?.stops ?? NOTHING, zoom >= ZOOMS.icons),
+    new MusicLayer({ id: 'music', place: musicPlace }),
+    ...createPlaceLayers(places, zoom),
+    new WalkerLayer({ id: 'walkers', walkers, scenes, conditions, journey, pickable: true, visible: zoom >= ZOOMS.walkers }),
+    new VehicleLayer({ id: 'vehicles', vehicles, pickable: true }),
+    ...createStoryLayers(zoom),
+    createHereLayer(here),
+    new AircraftLayer({ id: 'aircraft', aircraft, pickable: true }),
   ]
 
   return (
-    <>
-      <DeckGL initialViewState={INITIAL_VIEW_STATE} controller layers={layers}>
+    <div className={`app ${isNight ? 'night' : ''}`} style={{ '--tint': getActiveTint() } as CSSProperties}>
+      <DeckGL
+        ref={deck}
+        initialViewState={startView}
+        controller
+        layers={layers}
+        parameters={FLAT_PARAMETERS}
+        pickingRadius={6}
+        getTooltip={(info) => getTooltip(info, places, listings)}
+        // a flight starts while deck.gl renders, when no state may change
+        onViewStateChange={({ viewState, interactionState }) => {
+          const { isDragging, isPanning, isRotating, isZooming } = interactionState
+          queueMicrotask(() => {
+            followView(viewState as MapViewState)
+            if (isDragging || isPanning || isRotating || isZooming) setHasExplored(true)
+          })
+        }}
+        onHover={showStop}
+        onClick={selectSpot}
+      >
         {({ viewport, viewState }: { viewport: Viewport; viewState: MapViewState }) => (
           <>
             {/* the map lies beneath the canvas of deck.gl, the markers above it */}
-            <Map mapStyle={MAP_STYLE} viewState={getMapViewState(viewState, viewport)} style={BASE_MAP_CSS}>
+            <Map ref={map} onLoad={() => setIsMapLoaded(true)} mapStyle={MAP_STYLE} viewState={getMapViewState(viewState, viewport)} style={BASE_MAP_CSS}>
               <Layer {...watercolor.layer} beforeId={FIRST_LABEL_LAYER_ID} />
             </Map>
-            <VenueMarkers listings={listings} viewport={viewport} />
+            <ViewObserver viewport={viewport} onSettle={setViewport} />
+            <VenueMarkers listings={listings} viewport={viewport} onPlay={setIsVideoPlaying} onActivate={setActiveVenueKind} />
+            {story && zoom >= ZOOMS.legends && (
+              <StoryCard key={story.id} story={story} viewport={viewport} onClose={() => setStory(null)} />
+            )}
+            {hoveredStop && zoom >= ZOOMS.icons && (
+              <StopCard key={hoveredStop.id} stop={hoveredStop} viewport={viewport} now={now} />
+            )}
           </>
         )}
       </DeckGL>
-      <div className="controls">
+      {journey && <JourneyCard key={journey.walker.character.name} journey={journey} onClose={stopJourney} onShow={showPosition} />}
+      <HerePanel
+        reach={reach}
+        stops={transit?.stops ?? NOTHING}
+        places={places}
+        listings={listings}
+        now={now}
+        onLocate={locate}
+      />
+      <CityPanel
+        city={city}
+        weather={weather}
+        now={now}
+        vehicles={vehicles}
+        walkerCount={walkerCount}
+        openPlaceCount={openPlaceCount}
+        aircraftCount={aircraft.length}
+        onVisit={visitCity}
+        isPainting={isPainting}
+        onSendPostcard={() => void sendPostcard()}
+      >
         <label>
-          Time
+          {t('Time', 'Zeit')}
           <input
             type="range"
             min={-12}
@@ -96,10 +383,10 @@ function App() {
             value={timeOffset}
             onChange={(event) => setTimeOffset(event.target.valueAsNumber)}
           />
-          {timeOffset === 0 ? 'now' : `${timeOffset > 0 ? '+' : ''}${timeOffset} h`}
+          {timeOffset === 0 ? t('now', 'jetzt') : `${timeOffset > 0 ? '+' : ''}${timeOffset} h`}
         </label>
         <label>
-          Simulated rain
+          {t('Simulated rain', 'Simulierter Regen')}
           <input
             type="range"
             min={0}
@@ -111,12 +398,12 @@ function App() {
         </label>
         <label>
           <input type="checkbox" checked={isWeatherLive} onChange={(event) => setIsWeatherLive(event.target.checked)} />
-          Live temperature and wind
+          {t('Live temperature and wind', 'Aktuelle Temperatur und Wind')}
         </label>
         {!isWeatherLive && (
           <>
             <label>
-              Temperature
+              {t('Temperature', 'Temperatur')}
               <input
                 type="range"
                 min={-20}
@@ -140,34 +427,58 @@ function App() {
           </>
         )}
         <label>
+          <input type="checkbox" checked={hasSounds} onChange={(event) => setHasSounds(event.target.checked)} />
+          {t('Sounds of the city', 'Klänge der Stadt')}
+        </label>
+        {hasSounds && (
+          <label>
+            {t('Volume', 'Lautstärke')}
+            <input
+              type="range"
+              min={0}
+              max={2}
+              step={0.05}
+              value={volume}
+              onChange={(event) => setVolume(event.target.valueAsNumber)}
+            />
+          </label>
+        )}
+        <label>
           <input type="checkbox" checked={showRadar} onChange={(event) => setShowRadar(event.target.checked)} />
-          Show radar colors
+          {t('Show radar colors', 'Radarfarben anzeigen')}
         </label>
         <label>
           <input type="checkbox" checked={showCinemas} onChange={(event) => setShowCinemas(event.target.checked)} />
-          Show cinemas{!cinemas && ' (no program loaded)'}
+          {t('Show cinemas', 'Kinos anzeigen')}
+          {!cinemas && missingProgram}
         </label>
         <label>
           <input type="checkbox" checked={showConcerts} onChange={(event) => setShowConcerts(event.target.checked)} />
-          Show concerts{!concerts && ' (no program loaded)'}
+          {t('Show concerts', 'Konzerte anzeigen')}
+          {!concerts && missingProgram}
         </label>
-      </div>
-      <div className="weather-attribution">
-        Weather data by{' '}
-        <a href="https://www.rainviewer.com/" target="_blank" rel="noreferrer">RainViewer</a>
-        {' and '}
-        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo.com</a>
-        {', night lights by '}
-        <a href="https://earthdata.nasa.gov/gibs" target="_blank" rel="noreferrer">NASA GIBS</a>
-        {', cinema program by '}
-        <a href="https://search.ch/kino/Zuerich" target="_blank" rel="noreferrer">search.ch</a>
-        {', concerts by '}
-        <a href="https://kulturzueri.ch/" target="_blank" rel="noreferrer">kulturzüri</a>
-        {', trailers by '}
-        <a href="https://kinocheck.com/" target="_blank" rel="noreferrer">KinoCheck</a>
-      </div>
-    </>
+        <label>
+          <input type="checkbox" checked={showStages} onChange={(event) => setShowStages(event.target.checked)} />
+          {t('Show theaters', 'Theater anzeigen')}
+          {!stages && missingProgram}
+        </label>
+      </CityPanel>
+      {postcard && <PostcardDialog postcard={postcard} cityName={getCityName(city)} onClose={() => setPostcard(null)} />}
+      {loading.progress >= 1 && <ExploreHint isDone={hasExplored} />}
+      {loading.isVisible && <LoadingScreen progress={loading.progress} isNight={isNight} />}
+      <Credits />
+    </div>
   )
+}
+
+function getCloseView({ mainStation: [longitude, latitude] }: City): MapViewState {
+  return { longitude, latitude, ...CLOSE_VIEW }
+}
+
+/** Converts a position to mercator coordinates from 0 to 1, from the northwest. */
+function toMercator([longitude, latitude]: Position): Position {
+  const sine = Math.sin((latitude * Math.PI) / 180)
+  return [longitude / 360 + 0.5, 0.5 - Math.log((1 + sine) / (1 - sine)) / (4 * Math.PI)]
 }
 
 function getMapViewState({ longitude, latitude, zoom, pitch = 0, bearing = 0 }: MapViewState, { width, height }: Viewport) {

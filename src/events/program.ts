@@ -1,4 +1,4 @@
-export type VenueKind = 'cinema' | 'concert'
+export type VenueKind = 'cinema' | 'concert' | 'stage'
 
 export type Showing = {
   /** Local start time, as HH:MM. */
@@ -20,7 +20,7 @@ export type Venue = {
   name: string
   longitude: number
   latitude: number
-  /** Movies or concerts, the most relevant first. */
+  /** Movies, concerts or plays, the most relevant first. */
   entries: Entry[]
 }
 

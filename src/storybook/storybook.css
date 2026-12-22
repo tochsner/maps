@@ -1,0 +1,63 @@
+.story-card {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  padding: 14px 18px;
+  border: 2px solid var(--outline);
+  border-radius: 14px 18px 12px 20px;
+  background: color-mix(in srgb, var(--panel), var(--tint, var(--panel)) 24%);
+  color: var(--ink);
+  box-shadow: 0 8px 28px rgba(30, 20, 20, 0.35);
+  font: 500 14px/20px Fredoka, system-ui, sans-serif;
+  animation: story-card-open 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.story-card-legend {
+  border: 3px solid var(--tint);
+}
+
+.story-card h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.story-card p {
+  margin: 6px 0;
+}
+
+.story-card small,
+.story-card a {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.story-card-legend small {
+  color: color-mix(in srgb, var(--tint), var(--ink) 35%);
+  font-size: 14px;
+}
+
+.story-card button {
+  float: right;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+@keyframes story-card-open {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-3deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-card {
+    animation: none;
+  }
+}

@@ -1,3 +1,31 @@
+:root {
+  --panel: rgba(255, 248, 234, 0.95);
+  --ink: #4b3a3a;
+  --outline: #4b3a3a;
+  --muted: #6d7086;
+  --line: rgba(47, 50, 71, 0.12);
+  --accent: #c2571a;
+  --soften: 0%;
+  --shadow: 0 6px 28px rgba(30, 34, 60, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+.night {
+  --outline: #e8dcc0;
+  --panel: rgba(33, 35, 66, 0.92);
+  --ink: #eef0fb;
+  --muted: #a5abca;
+  --line: rgba(255, 255, 255, 0.12);
+  --accent: #ffc98a;
+  --soften: 55%;
+  --shadow: 0 6px 28px rgba(5, 8, 25, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+.app {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+
 html,
 body,
 #root {
@@ -5,37 +33,40 @@ body,
   margin: 0;
 }
 
-.weather-attribution {
+.credits {
   position: absolute;
   z-index: 3;
   bottom: 10px;
   left: 10px;
   /* leaves room for the attribution of the base map */
   max-width: calc(100% - 480px);
-  padding: 2px 8px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.8);
-  color: #333;
+  padding: 4px 12px;
+  border: 2px solid var(--outline);
+  border-radius: 14px 10px 16px 11px / 11px 15px 10px 14px;
+  background: color-mix(in srgb, var(--panel), var(--tint, var(--panel)) 24%);
+  transition: background-color 0.6s;
+  color: var(--ink);
+  box-shadow: var(--shadow);
   font: 500 12px/20px Fredoka, system-ui, sans-serif;
+  backdrop-filter: blur(14px) saturate(1.4);
 }
 
-.weather-attribution a {
+.credits summary {
+  cursor: pointer;
+}
+
+.credits a {
   color: inherit;
 }
 
 .controls {
-  position: absolute;
-  z-index: 3;
-  top: 10px;
-  left: 10px;
   display: grid;
   gap: 8px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
-  color: #333;
-  font: 500 14px/20px Fredoka, system-ui, sans-serif;
+  padding-top: 8px;
+}
+
+.controls input {
+  accent-color: var(--accent);
 }
 
 .controls label {

@@ -4,19 +4,51 @@
   font: 500 13px/20px Fredoka, system-ui, sans-serif;
 }
 
-.venue-cinema {
-  --venue-color: #dc2f2f;
-}
-
 .venue-concert {
-  --venue-color: #7b3fe4;
-
   /* concerts are rarer than cinemas */
   z-index: 1;
 }
 
-.venue-active {
+.venue-stage {
+  z-index: 1;
+}
+
+.venue-playing {
   z-index: 2;
+}
+
+.venue-active {
+  z-index: 3;
+}
+
+/* sound waves around the icon of a concert */
+.venue-concert.venue-playing::before,
+.venue-concert.venue-playing::after {
+  position: absolute;
+  top: -40px;
+  left: -40px;
+  width: 80px;
+  height: 80px;
+  border: 2px solid var(--tint);
+  border-radius: 50%;
+  content: '';
+  animation: venue-sound 3.2s ease-out infinite;
+  pointer-events: none;
+}
+
+.venue-concert.venue-playing::after {
+  animation-delay: 1.6s;
+}
+
+@keyframes venue-sound {
+  from {
+    opacity: 0.9;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
 }
 
 .venue-icon {
@@ -24,13 +56,15 @@
   padding: 0;
   display: grid;
   place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: var(--venue-color);
+  border: 2.5px solid #fff8ea;
+  border-radius: 48% 52% 46% 54% / 53% 47% 54% 46%;
+  background: var(--tint);
   color: #fff;
-  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
+  box-shadow:
+    0 1px 5px rgba(0, 0, 0, 0.4),
+    0 0 18px color-mix(in srgb, var(--tint), transparent 35%);
   animation: venue-pulse 2.4s ease-in-out infinite;
-  transform: translate(-50%, -50%) scale(0.6);
+  transform: translate(-50%, -50%) scale(0.8);
   transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
   cursor: pointer;
 }
@@ -49,9 +83,12 @@
   position: absolute;
   box-sizing: border-box;
   padding: 8px 10px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.92);
-  color: #333;
+  border: 2px solid var(--outline);
+  border-radius: 15px 10px 14px 9px / 10px 14px 9px 13px;
+  background: color-mix(in srgb, var(--panel), var(--tint, var(--panel)) 24%);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(14px) saturate(1.4);
   overflow: hidden;
   opacity: 0;
   visibility: hidden;
@@ -76,16 +113,28 @@
 }
 
 .venue-card iframe {
+  /* lets the map zoom and the card be selected through the video */
+  pointer-events: none;
   display: block;
   margin-top: 8px;
   border: 0;
   border-radius: 8px;
 }
 
+.venue-selected .venue-card iframe {
+  pointer-events: auto;
+}
+
+.venue-playing:not(.venue-selected) .venue-card {
+  cursor: pointer;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .venue-icon,
   .venue-card,
-  .venue-open .venue-card {
+  .venue-open .venue-card,
+  .venue-concert.venue-playing::before,
+  .venue-concert.venue-playing::after {
     transition: none;
     animation: none;
   }
@@ -95,7 +144,7 @@
   display: block;
   height: 22px;
   font-weight: 500;
-  color: var(--venue-color);
+  color: color-mix(in srgb, var(--tint), var(--ink) var(--soften));
 }
 
 .venue-card a {
@@ -122,5 +171,5 @@
 }
 
 .venue-empty {
-  color: #666;
+  color: var(--muted);
 }

@@ -1,9 +1,17 @@
+import type { CSSProperties, ReactNode } from 'react'
 import type { Viewport } from '@deck.gl/core'
-import { ICON_SIZE, placeVideoCard, VIDEO_HEIGHT, VIDEO_WIDTH, type Box } from './placeCards'
+import { t } from '../i18n'
+import { TINTS } from '../tints'
+import { ICON_SIZE, placeVideoCard, type Box } from './placeCards'
+import { MasksIcon } from './MasksIcon'
 import { NoteIcon } from './NoteIcon'
 import { PopcornIcon } from './PopcornIcon'
+import type { VenueKind } from './program'
 import type { Listing } from './useListings'
 import { useVideo } from './useVideo'
+import { VideoPlayer } from './VideoPlayer'
+
+const ICONS: Record<VenueKind, () => ReactNode> = { cinema: PopcornIcon, concert: NoteIcon, stage: MasksIcon }
 
 type Props = {
   listing: Listing
@@ -13,31 +21,32 @@ type Props = {
   isClose: boolean
   isOpen: boolean
   isActive: boolean
-  canPlayVideo: boolean
+  isSelected: boolean
+  /** From 0 to 100, or null while its video does not play. */
+  volume: number | null
   onEnter: () => void
   onLeave: () => void
   onClick: () => void
+  onSelect: () => void
 }
 
 export function VenueMarker({ listing, icon, card, viewport, ...props }: Props) {
   const { venue, entries } = listing
-  const { isClose, isOpen, isActive, canPlayVideo } = props
-  const youtubeId = useVideo(canPlayVideo && entries.length > 0 ? entries[0].url : null)
+  const Icon = ICONS[venue.kind]
+  const { isClose, isOpen, isActive, isSelected, volume } = props
+  const video = useVideo(volume !== null && entries.length > 0 ? entries[0].url : null)
 
-  // browsers refuse to start videos with sound before the first click or key press on the page
-  const mute = navigator.userActivation?.hasBeenActive ? 0 : 1
-
-  const box = youtubeId ? placeVideoCard(icon, card, viewport) : card
+  const box = video ? placeVideoCard(icon, card, viewport) : card
   // relative to the icon, so that only changes of the layout are animated, not the panning
   const left = box.left - icon.x
   const top = box.top - icon.y
 
   return (
     <div
-      className={['venue', `venue-${venue.kind}`, isClose && 'venue-close', isOpen && 'venue-open', isActive && 'venue-active']
+      className={['venue', `venue-${venue.kind}`, isClose && 'venue-close', isOpen && 'venue-open', video && 'venue-playing', isActive && 'venue-active', isSelected && 'venue-selected']
         .filter(Boolean)
         .join(' ')}
-      style={{ left: icon.x, top: icon.y }}
+      style={{ left: icon.x, top: icon.y, '--tint': TINTS[venue.kind] } as CSSProperties}
       onPointerEnter={props.onEnter}
       onPointerLeave={props.onLeave}
     >
@@ -50,30 +59,28 @@ export function VenueMarker({ listing, icon, card, viewport, ...props }: Props) 
         aria-expanded={isOpen}
         onClick={props.onClick}
       >
-        {venue.kind === 'cinema' ? <PopcornIcon /> : <NoteIcon />}
+        <Icon />
       </button>
       <div
         className="venue-card"
+        onClick={props.onSelect}
         // grows out of the icon
         style={{ left, top, width: box.width, height: box.height, transformOrigin: `${-left}px ${-top}px` }}
       >
         <strong>{venue.name}</strong>
-        {entries.length === 0 && <span className="venue-empty">No more movies today</span>}
+        {entries.length === 0 && <span className="venue-empty">{t('No more movies today', 'Heute keine Filme mehr')}</span>}
         {entries.map(({ title, url, time, detail }) => (
           <a key={url} href={url} target="_blank" rel="noreferrer" title={detail ? `${title} (${detail})` : title}>
             <time>{time}</time>
             <span>{title}</span>
           </a>
         ))}
-        {youtubeId && (
-          <iframe
-            src={`https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&mute=${mute}&playsinline=1&rel=0`}
-            title={`Video of ${entries[0].title}`}
-            width={VIDEO_WIDTH}
-            height={VIDEO_HEIGHT}
-            allow="autoplay; encrypted-media; fullscreen"
-            // YouTube refuses to play without a referrer
-            referrerPolicy="strict-origin-when-cross-origin"
+        {video && (
+          <VideoPlayer
+            youtubeId={video.youtubeId}
+            startSeconds={video.startSeconds}
+            title={entries[0].title}
+            volume={volume ?? 0}
           />
         )}
       </div>

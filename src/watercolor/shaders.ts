@@ -54,11 +54,11 @@ const vec3 WARM_INK = vec3(1.6, 1.3, 0.45);
 
 // how far gusts push the map, in screen pixels at storm strength
 // large or fast motion across the whole screen causes nausea
-const float WIGGLE = 20.0;
+const float WIGGLE = 30.0;
 const float STORM_SPEED = 16.0;
 
 // bright and neutral enough to keep the colors of temperature and rain recognizable
-const vec3 MOONLIGHT = vec3(0.43, 0.45, 0.55);
+const vec3 MOONLIGHT = vec3(0.40, 0.44, 0.62);
 const vec3 DUSK = vec3(1.05, 0.84, 0.76);
 const vec3 CITY_GLOW = vec3(1.0, 0.74, 0.46);
 
@@ -219,6 +219,11 @@ vec3 paintRain(vec3 dryColor, vec3 tint, float warmth, vec2 paper, inout vec2 pi
   return mix(dryColor, wetPaper * exp(-pigment * density), wet);
 }
 
+// makes colors richer without changing their brightness
+vec3 enrich(vec3 color, float amount) {
+  return max(mix(vec3(dot(color, LUMINANCE)), color, amount), 0.0);
+}
+
 // lights the map by the sun, the moon, city lights and street lamps
 vec3 illuminate(vec3 color, vec2 pixel, float wet) {
   vec2 mercator = transform(uNdcToMercator, vNdc);
@@ -270,10 +275,14 @@ void main() {
   vec3 tint = mix(vec3(1.0), getTemperatureTint(celsius), weather.a);
 
   vec2 pixel = gl_FragCoord.xy + getWiggle(paper, wind);
-  vec3 dryColor = texture(uScene, pixel / uResolution).rgb * tint;
+  vec3 dryColor = enrich(texture(uScene, pixel / uResolution).rgb, 1.25) * tint;
 
   float warmth = smoothstep(5.0, 30.0, celsius) * weather.a;
   float wet;
   vec3 color = paintRain(dryColor, tint, warmth, paper, pixel, wet);
-  fragColor = vec4(illuminate(color, pixel, wet), 1.0);
+  color = illuminate(color, pixel, wet);
+
+  // darken the edges a bit, which draws the eye to the center
+  color *= 1.0 - 0.16 * smoothstep(0.5, 1.5, length(vNdc));
+  fragColor = vec4(color, 1.0);
 }`

@@ -1,17 +1,19 @@
 import { getSwissDate } from '../src/events/program.ts'
+import { memoizeShared } from './sharedCache.ts'
 
 const CACHE_MS = 30 * 60_000
 const RETRY_MS = 60_000
 
 /** Reuses what was loaded for a while, but never beyond the day it was loaded for. */
-export function cacheForToday<T>(loadForDate: (date: string) => Promise<T>) {
+export function cacheForToday<T>(name: string, loadForDate: (date: string) => Promise<T>) {
+  const loadShared = memoizeShared(name, CACHE_MS, loadForDate)
   let cached: { date: string; value: T } | undefined
   let pending: Promise<void> | undefined
   let nextLoad = 0
 
   async function refresh(date: string) {
     try {
-      cached = { date, value: await loadForDate(date) }
+      cached = { date, value: await loadShared(date) }
       nextLoad = Date.now() + CACHE_MS
     } catch (error) {
       nextLoad = Date.now() + RETRY_MS
@@ -31,8 +33,7 @@ export function cacheForToday<T>(loadForDate: (date: string) => Promise<T>) {
 }
 
 /** Remembers results by key. Failed lookups are tried again the next time. */
-export function memoize<T>(lookUp: (key: string) => Promise<T>) {
-  const results = new Map<string, Promise<T>>()
+export function memoize<T>(lookUp: (key: string) => Promise<T>, results = new Map<string, Promise<T>>()) {
   return (key: string) => {
     let result = results.get(key)
     if (!result) {

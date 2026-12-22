@@ -9,7 +9,7 @@ import { describeTrip } from './describeVehicle'
 import { getDestination } from './destinations'
 import { formatTime } from './format'
 import { PLACE_COLORS } from './placeIcons'
-import type { Place, PlaceKind } from './places'
+import type { Dish, Place, PlaceKind } from './places'
 import type { PlacedVehicle } from './vehicles'
 import { getRemainingMeters, type Figure, type Gait, type Walker } from './walkers'
 
@@ -81,10 +81,18 @@ function describeGoal(walker: Walker, places: Place[], listings: Listing[]) {
   return `${t(`${gait} to ${name} tonight`, `${germanGait} · Ziel heute Abend: ${germanName}`)}${event ?? ''}`
 }
 
-function describePlace({ name, germanName = name, kind, cuisine, isOpen, changesAt }: Place) {
+function describePlace({ name, germanName = name, kind, cuisine, isOpen, changesAt, dishes }: Place) {
   const isSoon = changesAt !== null && changesAt - Date.now() < DAY_MS
   const change = isSoon ? ` ${isOpen ? t('until', 'bis') : t('· opens at', '· öffnet um')} ${formatTime(changesAt)}` : ''
-  return `${t(name, germanName)}\n${t(...KIND_NAMES[kind])}${cuisine && ` · ${t(...translateCuisine(cuisine))}`}\n${isOpen ? t('Open', 'Offen') : t('Closed', 'Geschlossen')}${change}`
+  return `${t(name, germanName)}\n${t(...KIND_NAMES[kind])}${cuisine && ` · ${t(...translateCuisine(cuisine))}`}\n${isOpen ? t('Open', 'Offen') : t('Closed', 'Geschlossen')}${change}${dishes ? describeMenu(dishes) : ''}`
+}
+
+// when the dishes were read from the websites
+const MENU_DATE: Text = ['December 2026', 'Dezember 2026']
+
+function describeMenu(dishes: Dish[]) {
+  const lines = dishes.map(([name, francs]) => `· ${name}  ${francs.toFixed(2)}`)
+  return `\n\n${t('On the menu', 'Auf der Karte')} (CHF, ${t(...MENU_DATE)})\n${lines.join('\n')}`
 }
 
 function describeVehicle({ vehicle }: PlacedVehicle, riddenId: string | undefined) {

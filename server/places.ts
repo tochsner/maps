@@ -1,7 +1,8 @@
 import OpeningHours from 'opening_hours'
 import { CITIES, isInCity, type City, type CityId } from '../src/cities.ts'
-import type { Place } from '../src/city/places.ts'
+import type { Dish, Place } from '../src/city/places.ts'
 import { cacheForToday, memoize } from './caches.ts'
+import storedMenus from './menus.json' with { type: 'json' }
 import storedPlaces from './places.json' with { type: 'json' }
 import { loadSights } from './sights.ts'
 
@@ -35,9 +36,13 @@ export async function getPlaces(city: City): Promise<Place[]> {
   return places
 }
 
-/** The places are a snapshot of OpenStreetMap, whose query servers are too slow for live requests. */
+/**
+ * The places are a snapshot of OpenStreetMap, whose query servers are too slow for live requests.
+ * Their dishes are a snapshot of what their websites offer.
+ */
 const loadFood = memoize(async (cityId) => {
-  const stored = storedPlaces as unknown as StoredPlace[]
+  const menus = storedMenus as unknown as Record<string, Dish[]>
+  const stored = (storedPlaces as unknown as StoredPlace[]).map((place) => ({ ...place, dishes: menus[place.id] }))
   const city = CITIES.find(({ id }) => id === cityId)!
   return parseHours(city, stored.filter(({ longitude, latitude }) => isInCity(city, [longitude, latitude])))
 })

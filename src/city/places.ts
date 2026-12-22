@@ -7,6 +7,8 @@ export function isSight({ kind }: Place) {
   return SIGHTS.includes(kind)
 }
 
+export type Dish = [name: string, francs: number]
+
 export type Place = {
   id: number
   kind: PlaceKind
@@ -19,4 +21,6 @@ export type Place = {
   isOpen: boolean
   /** Timestamp at which it closes or opens next, if known. */
   changesAt: number | null
+  /** A few main dishes, if the menu is known. */
+  dishes?: Dish[]
 }

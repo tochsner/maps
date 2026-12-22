@@ -46,6 +46,7 @@ export function Credits() {
         <Credit label={t('Museums and markets', 'Museen und Märkte')}>
           <Source url="https://www.zuerich.com/">{t('Zürich Tourism', 'Zürich Tourismus')}</Source> (CC BY-SA)
         </Credit>
+        <Credit label={t('Dishes', 'Gerichte')}>{t('websites of the places, December 2026', 'Websites der Lokale, Dezember 2026')}</Credit>
         <Credit label={t('Aircraft', 'Flugzeuge')}>
           <Source url="https://www.adsb.lol/">adsb.lol</Source> (ODbL)
         </Credit>

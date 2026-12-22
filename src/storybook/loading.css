@@ -70,7 +70,7 @@
   }
 }
 
-.explore-hint {
+.hint {
   position: absolute;
   z-index: 4;
   bottom: 13%;
@@ -93,7 +93,7 @@
   pointer-events: none;
 }
 
-.explore-hint-done {
+.hint-done {
   opacity: 0;
   visibility: hidden;
 }
@@ -106,7 +106,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .explore-hint {
+  .hint {
     animation: none;
   }
 }

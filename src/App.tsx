@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { FlyToInterpolator, type MapViewState, type PickingInfo, type Viewport } from '@deck.gl/core'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { FlyToInterpolator, LinearInterpolator, type MapViewState, type PickingInfo, type Viewport } from '@deck.gl/core'
 import { TileLayer } from '@deck.gl/geo-layers'
 import { BitmapLayer } from '@deck.gl/layers'
 import { DeckGL, type DeckGLRef } from '@deck.gl/react'
@@ -27,15 +27,17 @@ import { JourneyCard } from './city/JourneyCard'
 import { MusicLayer } from './city/MusicLayer'
 import { isSight, type Place } from './city/places'
 import { createStopScenes, createVenueScenes } from './city/scenes'
+import { RideCard } from './city/RideCard'
 import { StopCard } from './city/StopCard'
 import type { ReachedStreet, Stop, Transit } from './city/transit'
 import { useCurrentWeather } from './city/useCurrentWeather'
 import { useFootfall } from './city/useFootfall'
 import { useJourney } from './city/useJourney'
+import { useRide } from './city/useRide'
 import { useNow } from './city/useNow'
 import { createVisitScenes } from './city/visits'
 import { VehicleLayer } from './city/VehicleLayer'
-import { prepareVehicles } from './city/vehicles'
+import { prepareVehicles, type PlacedVehicle } from './city/vehicles'
 import { WalkerLayer } from './city/WalkerLayer'
 import { createPredictedWalkers, createWalkers, placeWalker, setPace } from './city/walkers'
 import './city/city.css'
@@ -47,10 +49,11 @@ import { createPostcard } from './postcard/createPostcard'
 import { PostcardDialog } from './postcard/PostcardDialog'
 import { useSoundscape } from './sound/useSoundscape'
 import { createLandmarkLayer, createStoryLayers } from './storybook/layers'
-import { ExploreHint } from './storybook/ExploreHint'
+import { Hint } from './storybook/Hint'
 import { LoadingScreen } from './storybook/LoadingScreen'
 import { StoryCard } from './storybook/StoryCard'
 import type { Story } from './storybook/stories'
+import { useIdeas } from './storybook/useIdeas'
 import { useLoading } from './storybook/useLoading'
 import { MAP_STYLE, setLabelLanguage } from './style/mapStyle'
 import { getPersonTint, TINTS } from './tints'
@@ -72,6 +75,9 @@ const FLIGHT_MS = 5000
 // close enough to see a single place and its guests, and to hear its music
 const SPOT_ZOOM = 18
 const SHORT_FLIGHT_MS = 2000
+
+// only the position and the zoom change, because turns make dizzy
+const RIDE_INTERPOLATOR = new LinearInterpolator({ transitionProps: ['longitude', 'latitude', 'zoom'] })
 
 // people hurry when it rains
 const RAIN_PACE = 1.35
@@ -109,12 +115,14 @@ function App() {
   const [hoveredStop, setHoveredStop] = useState<Stop | null>(null)
   const [story, setStory] = useState<Story | null>(null)
   const [viewport, setViewport] = useState<Viewport | null>(null)
+  const latestView = useRef(startView)
   const map = useRef<MapRef>(null)
   const deck = useRef<DeckGLRef>(null)
   const [isMapLoaded, setIsMapLoaded] = useState(false)
   const [postcard, setPostcard] = useState<Blob | null>(null)
   const [isPainting, setIsPainting] = useState(false)
   const [hasExplored, setHasExplored] = useState(false)
+  const [showIdeas, setShowIdeas] = useState(true)
 
   useEffect(() => {
     if (isMapLoaded) setLabelLanguage(map.current!.getMap(), language)
@@ -196,6 +204,21 @@ function App() {
 
   const { journey, start: startJourney, stop: stopJourney } = useJourney(places, listings)
 
+  const moveCamera = useCallback(([longitude, latitude]: Position, duration: number, isBoarding: boolean) => {
+    const { zoom, pitch, bearing } = latestView.current
+    setStartView({
+      longitude,
+      latitude,
+      zoom: isBoarding ? Math.max(zoom, SPOT_ZOOM) : zoom,
+      pitch,
+      bearing,
+      transitionInterpolator: RIDE_INTERPOLATOR,
+      transitionDuration: duration,
+      transitionEasing: isBoarding ? smooth : linear,
+    })
+  }, [])
+  const { ride, start: startRide, stop: stopRide, lookAround, lookBack } = useRide(vehicles, moveCamera)
+
   const stations = useMemo(() => {
     const trainStops = new Set(
       (transit?.trips ?? []).filter(({ type }) => type === 'train').flatMap(({ legs }) => legs.map(({ stop }) => stop)),
@@ -222,6 +245,7 @@ function App() {
   }
   const visitCity = (next: City) => {
     stopJourney()
+    stopRide()
     enterCity(next)
     flyTo(getCloseView(next), FLIGHT_MS)
   }
@@ -262,13 +286,36 @@ function App() {
     setIsPainting(false)
   }
 
+  const isBusy = Boolean(journey || ride || story || postcard)
+  const { idea, finishIdea } = useIdeas(showIdeas && hasExplored && !isBusy)
+  useEffect(() => {
+    if (activeVenueKind === 'cinema' || activeVenueKind === 'concert') finishIdea(activeVenueKind)
+  }, [activeVenueKind, finishIdea])
+  useEffect(() => {
+    if (musicPlace) finishIdea('music')
+  }, [musicPlace, finishIdea])
+
   const showStop = ({ layer, object }: PickingInfo) => setHoveredStop(layer?.id === 'stops' ? object : null)
   const selectSpot = ({ layer, object, coordinate }: PickingInfo, event: { srcEvent: Event }) => {
     const isOnMarker = event.srcEvent.target instanceof Element && event.srcEvent.target.closest('.venue, .story-card, .journey-card')
     if (isOnMarker) return
-    setStory(layer?.id === 'stories' ? object : null)
+    const nextStory: Story | null = layer?.id === 'stories' ? object : null
+    setStory(nextStory)
+    if (nextStory) finishIdea(nextStory.kind)
 
-    if (layer?.id === 'walkers' && object) void startJourney(object)
+    if (layer?.id === 'walkers' && object) {
+      stopRide()
+      void startJourney(object)
+      finishIdea('person')
+    }
+    if (layer?.id === 'vehicles' && object) {
+      const { vehicle } = object as PlacedVehicle
+      if (vehicle.trip.type === 'tram') {
+        stopJourney()
+        startRide(vehicle)
+        finishIdea('tram')
+      }
+    }
 
     // drawings are part of the ground
     const isGround = !layer || layer.id === 'landmarks'
@@ -279,6 +326,7 @@ function App() {
 
   // the panels take on the color of what is open
   const getActiveTint = () => {
+    if (ride) return ride.vehicle.trip.color
     if (journey) return getPersonTint(journey.walker.character.name)
     if (story && zoom >= ZOOMS.legends) return TINTS[story.kind]
     if (activeVenueKind) return TINTS[activeVenueKind]
@@ -323,12 +371,14 @@ function App() {
         layers={layers}
         parameters={FLAT_PARAMETERS}
         pickingRadius={6}
-        getTooltip={(info) => getTooltip(info, places, listings)}
+        getTooltip={(info) => getTooltip(info, places, listings, ride?.vehicle.trip.id)}
         // a flight starts while deck.gl renders, when no state may change
         onViewStateChange={({ viewState, interactionState }) => {
+          latestView.current = viewState as MapViewState
           const { isDragging, isPanning, isRotating, isZooming } = interactionState
           queueMicrotask(() => {
             followView(viewState as MapViewState)
+            if (isDragging) lookAround()
             if (isDragging || isPanning || isRotating || isZooming) setHasExplored(true)
           })
         }}
@@ -341,7 +391,7 @@ function App() {
             <Map ref={map} onLoad={() => setIsMapLoaded(true)} mapStyle={MAP_STYLE} viewState={getMapViewState(viewState, viewport)} style={BASE_MAP_CSS}>
               <Layer {...watercolor.layer} beforeId={FIRST_LABEL_LAYER_ID} />
             </Map>
-            <ViewObserver viewport={viewport} onSettle={setViewport} />
+            <ViewObserver viewport={viewport} isRiding={Boolean(ride)} onSettle={setViewport} />
             <VenueMarkers listings={listings} viewport={viewport} onPlay={setIsVideoPlaying} onActivate={setActiveVenueKind} />
             {story && zoom >= ZOOMS.legends && (
               <StoryCard key={story.id} story={story} viewport={viewport} onClose={() => setStory(null)} />
@@ -353,6 +403,7 @@ function App() {
         )}
       </DeckGL>
       {journey && <JourneyCard key={journey.walker.character.name} journey={journey} onClose={stopJourney} onShow={showPosition} />}
+      {ride && <RideCard key={ride.vehicle.trip.id} ride={ride} onLookBack={lookBack} onClose={stopRide} />}
       <HerePanel
         reach={reach}
         stops={transit?.stops ?? NOTHING}
@@ -371,7 +422,10 @@ function App() {
         aircraftCount={aircraft.length}
         onVisit={visitCity}
         isPainting={isPainting}
-        onSendPostcard={() => void sendPostcard()}
+        onSendPostcard={() => {
+          finishIdea('postcard')
+          void sendPostcard()
+        }}
       >
         <label>
           {t('Time', 'Zeit')}
@@ -381,7 +435,10 @@ function App() {
             max={12}
             step={0.25}
             value={timeOffset}
-            onChange={(event) => setTimeOffset(event.target.valueAsNumber)}
+            onChange={(event) => {
+              setTimeOffset(event.target.valueAsNumber)
+              finishIdea('time')
+            }}
           />
           {timeOffset === 0 ? t('now', 'jetzt') : `${timeOffset > 0 ? '+' : ''}${timeOffset} h`}
         </label>
@@ -444,6 +501,10 @@ function App() {
           </label>
         )}
         <label>
+          <input type="checkbox" checked={showIdeas} onChange={(event) => setShowIdeas(event.target.checked)} />
+          {t('Show ideas', 'Ideen anzeigen')}
+        </label>
+        <label>
           <input type="checkbox" checked={showRadar} onChange={(event) => setShowRadar(event.target.checked)} />
           {t('Show radar colors', 'Radarfarben anzeigen')}
         </label>
@@ -464,11 +525,22 @@ function App() {
         </label>
       </CityPanel>
       {postcard && <PostcardDialog postcard={postcard} cityName={getCityName(city)} onClose={() => setPostcard(null)} />}
-      {loading.progress >= 1 && <ExploreHint isDone={hasExplored} />}
+      {loading.progress >= 1 && (
+        <Hint text={t('Move around and zoom in to explore!', 'Beweg dich umher und zoom hinein, um die Stadt zu entdecken!')} isVisible={!hasExplored} />
+      )}
+      {idea && <Hint key={idea.id} text={t(...idea.text)} isVisible={idea.isVisible} />}
       {loading.isVisible && <LoadingScreen progress={loading.progress} isNight={isNight} />}
       <Credits />
     </div>
   )
+}
+
+function linear(t: number) {
+  return t
+}
+
+function smooth(t: number) {
+  return t * t * (3 - 2 * t)
 }
 
 function getCloseView({ mainStation: [longitude, latitude] }: City): MapViewState {

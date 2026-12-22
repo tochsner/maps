@@ -1,16 +1,16 @@
 import type { PickingInfo } from '@deck.gl/core'
 import type { Listing } from '../events/useListings'
-import { shortenStopName } from '../cities'
 import { t, untranslated, type Text } from '../i18n'
 import { getPersonTint, getTintedPanel, TINTS } from '../tints'
 import type { Aircraft } from './aircraft'
 import { describeOrigin } from './countries'
 import { translateCuisine } from './cuisines'
+import { describeTrip } from './describeVehicle'
 import { getDestination } from './destinations'
 import { formatTime } from './format'
 import { PLACE_COLORS } from './placeIcons'
 import type { Place, PlaceKind } from './places'
-import { getCurrentLeg, type PlacedVehicle } from './vehicles'
+import type { PlacedVehicle } from './vehicles'
 import { getRemainingMeters, type Figure, type Gait, type Walker } from './walkers'
 
 const KIND_NAMES: Record<PlaceKind, Text> = {
@@ -27,13 +27,13 @@ const KIND_NAMES: Record<PlaceKind, Text> = {
 const DAY_MS = 86_400_000
 
 /** Describes the vehicle, aircraft, place or person under the cursor. */
-export function getTooltip({ layer, object }: PickingInfo, places: Place[], listings: Listing[]) {
+export function getTooltip({ layer, object }: PickingInfo, places: Place[], listings: Listing[], riddenId?: string) {
   if (!object) return null
   switch (layer?.id) {
     case 'places':
       return createTooltip(describePlace(object), PLACE_COLORS[(object as Place).kind])
     case 'vehicles':
-      return createTooltip(describeVehicle(object), (object as PlacedVehicle).vehicle.trip.color)
+      return createTooltip(describeVehicle(object, riddenId), (object as PlacedVehicle).vehicle.trip.color)
     case 'walkers':
       return createTooltip(describePerson(object, places, listings), getPersonTint(getPerson(object).character.name))
     case 'aircraft':
@@ -87,11 +87,11 @@ function describePlace({ name, germanName = name, kind, cuisine, isOpen, changes
   return `${t(name, germanName)}\n${t(...KIND_NAMES[kind])}${cuisine && ` · ${t(...translateCuisine(cuisine))}`}\n${isOpen ? t('Open', 'Offen') : t('Closed', 'Geschlossen')}${change}`
 }
 
-function describeVehicle({ vehicle }: PlacedVehicle) {
-  const { line, destination, delay } = vehicle.trip
-  const leg = getCurrentLeg(vehicle, Date.now())
-  const next = leg ? `\n${t('Next:', 'Nächster Halt:')} ${shortenStopName(leg.nextStop.name)}, ${formatTime(leg.arrival)}` : ''
-  return `${line} → ${destination}${next}\n${delay > 0 ? t(`${delay} min late`, `${delay} Min. Verspätung`) : t('On time', 'Pünktlich')}`
+function describeVehicle({ vehicle }: PlacedVehicle, riddenId: string | undefined) {
+  const { title, next, punctuality } = describeTrip(vehicle, Date.now())
+  const { type, id } = vehicle.trip
+  const hint = type === 'tram' && id !== riddenId && t('Click to ride along', 'Klicken zum Mitfahren')
+  return [title, next, punctuality, hint].filter(Boolean).join('\n')
 }
 
 // slower changes of the altitude are part of level flight

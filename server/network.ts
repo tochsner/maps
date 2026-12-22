@@ -397,7 +397,8 @@ export async function loadStreetLines(cityId: CityId) {
 
 async function loadLines(template: string, column: number, row: number): Promise<Line[]> {
   const url = template.replace('{z}', `${ZOOM}`).replace('{x}', `${column}`).replace('{y}', `${row}`)
-  const response = await load(url)
+  // a city has hundreds of tiles, of which one or the other fails
+  const response = await load(url).catch(() => load(url))
   if (!response) return []
 
   const layer = new VectorTile(new PbfReader(await response.arrayBuffer())).layers.transportation

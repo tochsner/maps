@@ -335,7 +335,25 @@
   padding: 10px 14px;
 }
 
-.city-panel > small {
+.small-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+/* large enough for a finger */
+.small-footer .languages {
+  gap: 4px;
+  margin: 0 -6px -6px 0;
+}
+
+.small-footer .languages button {
+  padding: 8px 6px;
+}
+
+.small-footer small {
   color: var(--muted);
   font-size: 12px;
 }

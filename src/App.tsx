@@ -16,7 +16,9 @@ import { AircraftLayer } from './city/AircraftLayer'
 import { CityPanel } from './city/CityPanel'
 import type { Crowd } from './city/crowds'
 import type { Position } from './city/geometry'
-import { CritterLayer } from './city/CritterLayer'
+import { BirdLayer } from './city/BirdLayer'
+import { CritterLayer, type Greeting } from './city/CritterLayer'
+import type { Critter } from './city/critters'
 import { getTooltip } from './city/getTooltip'
 import { WARM_DEGREES, type Conditions } from './city/conditions'
 import { formatTime } from './city/format'
@@ -127,6 +129,7 @@ function App() {
   const map = useRef<MapRef>(null)
   const deck = useRef<DeckGLRef>(null)
   const [isMapLoaded, setIsMapLoaded] = useState(false)
+  const [greeting, setGreeting] = useState<Greeting | null>(null)
   const [postcard, setPostcard] = useState<Blob | null>(null)
   const [isPainting, setIsPainting] = useState(false)
   const [hasExplored, setHasExplored] = useState(false)
@@ -339,6 +342,11 @@ function App() {
       }
     }
 
+    if (layer?.id === 'critters' && object) {
+      setGreeting({ critter: (object as { critter: Critter }).critter, at: Date.now() })
+      finishIdea('animal')
+    }
+
     // drawings are part of the ground
     const isGround = !layer || layer.id === 'landmarks'
     if (coordinate && isGround) setHere([coordinate[0], coordinate[1]])
@@ -373,7 +381,7 @@ function App() {
     createReachLayer(reach, zoom),
     new BellLayer({ id: 'bells', visible: zoom >= ZOOMS.landmarks }),
     createLandmarkLayer(zoom, isNight),
-    new CritterLayer({ id: 'critters', isNight, isWarm: conditions.temperature >= WARM_DEGREES, visible: zoom >= ZOOMS.landmarks }),
+    new CritterLayer({ id: 'critters', isNight, isWarm: conditions.temperature >= WARM_DEGREES, greeting, pickable: true, visible: zoom >= ZOOMS.landmarks }),
     createStopLayer(transit?.stops ?? NOTHING, zoom >= ZOOMS.icons),
     new MusicLayer({ id: 'music', place: musicPlace }),
     ...createPlaceLayers(places, zoom),
@@ -381,6 +389,7 @@ function App() {
     new VehicleLayer({ id: 'vehicles', vehicles, pickable: true }),
     createStoryLayer(zoom),
     createHereLayer(here),
+    new BirdLayer({ id: 'birds', visible: !isNight && zoom >= ZOOMS.landmarks }),
     new AircraftLayer({ id: 'aircraft', aircraft, pickable: true }),
   ]
 

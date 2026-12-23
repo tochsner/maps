@@ -11,11 +11,9 @@ let language = findLanguage()
 const listeners = new Set<() => void>()
 document.documentElement.lang = language
 
-/** Returns the language that was chosen before, or otherwise the one of the browser. */
+/** Returns the language that was chosen before, or otherwise German. */
 function findLanguage(): Language {
-  const chosen = localStorage.getItem(STORAGE_KEY)
-  if (chosen === 'en' || chosen === 'de') return chosen
-  return navigator.language.startsWith('de') ? 'de' : 'en'
+  return localStorage.getItem(STORAGE_KEY) === 'en' ? 'en' : 'de'
 }
 
 export function getLanguage() {

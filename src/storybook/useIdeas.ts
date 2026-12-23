@@ -5,6 +5,7 @@ const IDEAS = {
   person: ['Zoom in and click on a person to see where they are going tonight', 'Zoom hinein und klick auf einen Menschen, um zu sehen, wohin es heute Abend geht'],
   headphones: ['Find someone listening to music and click on them to listen along', 'Finde einen Menschen, der Musik hört, und klick, um mitzuhören'],
   volume: ['Turn up the volume to hear the city', 'Mach lauter, um die Stadt zu hören'],
+  animal: ['Say hello to an animal: click on a duck, a cat or a swan', 'Sag einem Tier Hallo: Klick auf eine Ente, eine Katze oder einen Schwan'],
   tram: ['Click on a tram to ride along', 'Klick auf ein Tram, um mitzufahren'],
   legend: ['Find the purple books. Each one tells an old legend', 'Finde die violetten Bücher. Jedes erzählt eine alte Sage'],
   history: ['Find the green hourglasses to travel back in time', 'Finde die grünen Sanduhren und reise in der Zeit zurück'],

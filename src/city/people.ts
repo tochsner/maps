@@ -32,6 +32,8 @@ const GEAR = {
   'umbrella-3': drawUmbrella('#5a5874'),
   'scarf-0': drawScarf('#d6453d'),
   'scarf-1': drawScarf('#f3c553'),
+  santa: '<path d="M37 17Q38 3 52 3q9 1 9 12l-4 1q-2-6-6-5l4 6z" fill="#d6353a"/><path d="M35 15h23v5H35z" fill="#fffdf6"/><circle cx="60" cy="17" r="3.500" fill="#fffdf6"/>',
+  breath: '<g fill="#ffffff" fill-opacity="0.450" stroke="none"><circle cx="67" cy="29" r="3"/><circle cx="73" cy="27" r="4"/><circle cx="79" cy="24" r="3"/></g>',
   icecream: '<path d="M58 48l5 16 6-16z" fill="#e0a458"/><circle cx="63.500" cy="43" r="6.500" fill="#f9b8cb"/>',
   camera: '<path d="M58 14h16v13H58z" fill="#4a4a55"/><circle cx="75" cy="20.500" r="4" fill="#bfe3f2"/>',
   coffee: '<path d="M57 50h12v8q0 5-6 5t-6-5z" fill="#fffdf6"/><path d="M69 52q5 0 4 4t-5 3" fill="none" stroke="#fffdf6" stroke-width="2"/><path d="M57 50h12v2.500H57z" fill="#7a4a2c"/>',
@@ -43,7 +45,7 @@ export type Gear = keyof typeof GEAR
 // umbrellas are held above the head, where the cell of a person ends
 const UMBRELLA_LIFT = 26
 
-const COLUMNS = LOOKS.length
+const COLUMNS = Math.max(LOOKS.length, Object.keys(GEAR).length)
 const PERSON_ROWS = POSES.length * FRAMES * 2
 const ROWS = PERSON_ROWS + 2
 

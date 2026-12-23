@@ -1,7 +1,9 @@
 import { IconLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import { findCity } from '../cities'
 import { ZOOMS } from '../zooms'
+import { IS_SANTA_TIME } from '../season'
 import { AnimatedLayer } from './AnimatedLayer'
+import { BUBBLE_STYLE, getPop, type Bubble } from './bubbles'
 import { COLD_DEGREES, getWeatherThoughts, WARM_DEGREES, type Conditions } from './conditions'
 import { t, untranslated } from '../i18n'
 import { CONVERSATIONS, DOG_CONVERSATION, HELLOS } from './conversations'
@@ -22,8 +24,6 @@ type Props = {
 
 /** One of the pictures that a person consists of. */
 type Sprite = Figure & { icon: string }
-
-type Bubble = { position: Position; text: string; scale: number }
 
 const STEP_MS: Record<Gait, number> = { stroll: 520, walk: 380, hurry: 260, jog: 190, cycle: 300 }
 
@@ -171,6 +171,9 @@ export class WalkerLayer extends AnimatedLayer<Props> {
     if (person.gait === 'jog' || person.gait === 'cycle') return []
 
     const gear: Gear[] = []
+    if (IS_SANTA_TIME && getLuck(seed + 6) < SANTA_SHARE) gear.push('santa')
+    const isExhaling = (this.state.now + seed * BREATH_MS) % BREATH_MS < EXHALE_MS
+    if (!this.isStill && temperature < VISIBLE_BREATH_DEGREES && isExhaling) gear.push('breath')
     if (drink) gear.push(drink)
     if (temperature < COLD_DEGREES && getLuck(seed + 1) < 0.7) gear.push(getLuck(seed + 2) < 0.5 ? 'scarf-0' : 'scarf-1')
     if (!drink && (isRaining || isSnowing) && getLuck(seed + 3) < (isSnowing ? 0.35 : 0.8)) {
@@ -194,22 +197,21 @@ export class WalkerLayer extends AnimatedLayer<Props> {
 
   private renderBubbles(figures: Figure[]) {
     return new TextLayer<Bubble>(this.getSubLayerProps({ id: 'bubbles' }), {
-      data: [...this.getThoughts(figures), ...this.getSpeech(figures)],
-      pickable: false,
-      getPosition: ({ position }) => position,
-      getText: ({ text }) => text,
-      getSize: ({ scale }) => 13 * Math.max(scale, 0.01),
-      getColor: [61, 49, 64],
+      ...BUBBLE_STYLE,
+      data: this.keepReadable([...this.getSpeech(figures), ...this.getThoughts(figures)]),
       getPixelOffset: [0, -38],
-      background: true,
-      getBackgroundColor: [255, 253, 246, 245],
-      getBorderColor: [61, 49, 64],
-      getBorderWidth: 1.5,
-      backgroundPadding: [8, 5],
-      backgroundBorderRadius: [10, 10, 10, 1],
-      fontFamily: 'Fredoka',
-      fontWeight: 500,
-      characterSet: 'auto',
+    })
+  }
+
+  /** Leaves out bubbles that would cover an earlier one. */
+  private keepReadable(bubbles: Bubble[]) {
+    const taken: { x: number; y: number; width: number }[] = []
+    return bubbles.filter(({ position, text }) => {
+      const [x, y] = this.context.viewport.project(position)
+      const width = text.length * LETTER_PIXELS + BUBBLE_PADDING
+      if (taken.some((other) => Math.abs(other.x - x) < (other.width + width) / 2 && Math.abs(other.y - y) < BUBBLE_HEIGHT)) return false
+      taken.push({ x, y, width })
+      return true
     })
   }
 
@@ -260,13 +262,23 @@ export class WalkerLayer extends AnimatedLayer<Props> {
       })
   }
 
-  /** Returns the size of a bubble that pops up and disappears again. */
+  /** Bubbles stay the same size for those who prefer less motion. */
   private getPop(age: number, lifetime: number) {
-    return this.isStill ? 1 : Math.min(age / POP_MS, (lifetime - age) / POP_MS, 1)
+    return this.isStill ? 1 : getPop(age, lifetime)
   }
 }
 
 const THOUGHT_MS = 6000
 const THINKER_COUNT = 3
 const SPEAKING_COUNT = 3
-const POP_MS = 250
+
+// roughly the size of bubbles in pixels
+const LETTER_PIXELS = 7
+const BUBBLE_PADDING = 22
+const BUBBLE_HEIGHT = 30
+
+const SANTA_SHARE = 0.08
+
+const BREATH_MS = 3400
+const EXHALE_MS = 900
+const VISIBLE_BREATH_DEGREES = 7

@@ -11,7 +11,7 @@ const LANGUAGES: Record<Language, string> = { en: 'English', de: 'Deutsch' }
 
 type Props = {
   city: City
-  /** Leaves out everything but the city and the time. */
+  /** Leaves out everything but the city, the time and the language. */
   isSmall: boolean
   weather: CurrentWeather | null
   now: number
@@ -29,8 +29,6 @@ type Props = {
 /** Sums up the city at this moment. The settings go below as children. */
 export function CityPanel({ city, isSmall, weather, now, vehicles, walkerCount, openPlaceCount, aircraftCount, idea, ...props }: Props) {
   const movingCount = vehicles.filter((vehicle) => getCurrentLeg(vehicle, now)).length
-
-  const language = useLanguage()
 
   const header = (
     <>
@@ -50,7 +48,10 @@ export function CityPanel({ city, isSmall, weather, now, vehicles, walkerCount, 
     return (
       <section className="city-panel">
         {header}
-        <small>{t('Best on a tablet or computer', 'Am besten auf Tablet oder Computer')}</small>
+        <div className="small-footer">
+          <small>{t('Best on a tablet or computer', 'Am besten auf Tablet oder Computer')}</small>
+          <Languages />
+        </div>
       </section>
     )
   }
@@ -90,14 +91,21 @@ export function CityPanel({ city, isSmall, weather, now, vehicles, walkerCount, 
         <summary>{t('Settings', 'Einstellungen')}</summary>
         <div className="controls">{props.children}</div>
       </details>
-      <div className="languages">
-        {(Object.keys(LANGUAGES) as Language[]).map((other) => (
-          <button key={other} type="button" lang={other} aria-pressed={other === language} onClick={() => setLanguage(other)}>
-            {LANGUAGES[other]}
-          </button>
-        ))}
-      </div>
+      <Languages />
     </section>
+  )
+}
+
+function Languages() {
+  const language = useLanguage()
+  return (
+    <div className="languages">
+      {(Object.keys(LANGUAGES) as Language[]).map((other) => (
+        <button key={other} type="button" lang={other} aria-pressed={other === language} onClick={() => setLanguage(other)}>
+          {LANGUAGES[other]}
+        </button>
+      ))}
+    </div>
   )
 }
 

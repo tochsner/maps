@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { Tune } from './tunes'
 
 // as loud as headphones that someone shares with you
-const LOUDNESS = 0.25
+const LOUDNESS = 0.15
 
 type Options = { song: Tune | undefined; isPaused: boolean; volume: number }
 

@@ -1,32 +1,23 @@
-# React + TypeScript + Vite
+# The city right now
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A playful, hand-painted live map of Zurich, Basel and Bern: weather, trams and trains, people, open cafés, movies and concerts, as they are at this moment.
 
-Currently, two official plugins are available:
+## Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **App:** React, TypeScript, Vite
+- **Map:** MapLibre GL, deck.gl, react-map-gl, OpenFreeMap tiles
+- **Look:** custom WebGL watercolor shaders, Fredoka and Inter
+- **Sound:** Web Audio API, YouTube player
+- **Server:** Node.js functions on Vercel, optional Redis cache
+- **Linting:** Oxlint
 
-## React Compiler
+All data sources are credited in the app under "Data sources".
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Run
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Videos for concerts and movie trailers need a `YOUTUBE_API_KEY` in `.env`.

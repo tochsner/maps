@@ -14,6 +14,8 @@ const STATES: Record<CityId, string> = { zurich: 'Zürich', basel: 'Basel-Stadt'
 
 export type StoredPlace = Omit<Place, 'isOpen' | 'changesAt'> & { hours: string }
 
+type ScheduledPlace = Omit<StoredPlace, 'hours'> & { schedule: OpeningHours }
+
 const cache = new Map<CityId, { expires: number; places: Place[] }>()
 
 /** Returns places to eat and drink, markets, ice rinks and museums, and whether they are open right now. */
@@ -40,16 +42,24 @@ export async function getPlaces(city: City): Promise<Place[]> {
  * The places are a snapshot of OpenStreetMap, whose query servers are too slow for live requests.
  * Their dishes are a snapshot of what their websites offer.
  */
+const loadedFood = new Map<string, Promise<ScheduledPlace[]>>()
+
 const loadFood = memoize(async (cityId) => {
   const menus = storedMenus as unknown as Record<string, Dish[]>
   const stored = (storedPlaces as unknown as StoredPlace[]).map((place) => ({ ...place, dishes: menus[place.id] }))
   const city = CITIES.find(({ id }) => id === cityId)!
   return parseHours(city, stored.filter(({ longitude, latitude }) => isInCity(city, [longitude, latitude])))
-})
+}, loadedFood)
+
+/** Frees the memory of all places, whose opening hours take up a lot of it. */
+export function releasePlaces() {
+  loadedFood.clear()
+  cache.clear()
+}
 
 const getZurichSights = cacheForToday('sights', () => loadSights(ZURICH))
 
-function parseHours({ id, mainStation: [longitude, latitude] }: City, stored: StoredPlace[]) {
+function parseHours({ id, mainStation: [longitude, latitude] }: City, stored: StoredPlace[]): ScheduledPlace[] {
   const location = { lat: `${latitude}`, lon: `${longitude}`, address: { country_code: 'ch', state: STATES[id] } }
   return stored.flatMap(({ hours, ...place }) => {
     try {

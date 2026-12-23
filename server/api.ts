@@ -5,6 +5,7 @@ import { createEventRoutes } from './events.ts'
 import { releaseDiskCaches } from './diskCache.ts'
 import { admit } from './limits.ts'
 import { releaseStreets } from './network.ts'
+import { releasePlaces } from './places.ts'
 import { releaseTransit } from './transit.ts'
 import { sendJson } from './web.ts'
 
@@ -44,6 +45,15 @@ export function createHandler({ youtubeApiKey }: Options) {
   }
 }
 
+const LAST_REQUESTS_MS = 30_000
+
+function release() {
+  releaseStreets()
+  releaseTransit()
+  releasePlaces()
+  releaseDiskCaches()
+}
+
 /** Serves the API in development. */
 export function api(options: Options): Plugin {
   const addHandler = ({ middlewares }: { middlewares: Connect.Server }) => {
@@ -55,9 +65,9 @@ export function api(options: Options): Plugin {
     configurePreviewServer: addHandler,
     // each restart loads the server once more, next to the previous one
     closeBundle: () => {
-      releaseStreets()
-      releaseTransit()
-      releaseDiskCaches()
+      release()
+      // requests that were still running have loaded some of it again
+      setTimeout(release, LAST_REQUESTS_MS).unref()
     },
   }
 }

@@ -11,14 +11,14 @@ export const LONGITUDE_SCALE = Math.cos((47.38 * Math.PI) / 180)
 const SLICES = 40
 
 /** How many of the people on the streets are drawn, so that the map stays readable. */
-export const DRAWN_SHARE = 4 / 9
+export const DRAWN_SHARE = 4 / 8
 
 // people keep to both sides of a street
 const STREET_WIDTH = 6
 const SLICE_METERS = 8
 
 // meters per second
-const MEAN_SPEED = 1.3
+const MEAN_SPEED = 1.0
 const SPEEDS = { stroll: 0.75, walk: 1.3, hurry: 1.95, jog: 3, cycle: 5 }
 
 export type Gait = keyof typeof SPEEDS
@@ -36,7 +36,7 @@ const SHARES: [Gait, number][] = [
 const CALM_AGE = 68
 
 // how many of those who walk have headphones on
-const LISTENER_SHARE = 0.25
+const LISTENER_SHARE = 0.4
 
 const CLOTHES: [number, number, number][] = [
   [244, 211, 158],

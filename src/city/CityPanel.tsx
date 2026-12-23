@@ -49,7 +49,10 @@ export function CityPanel({ city, isSmall, weather, now, vehicles, walkerCount, 
       <section className="city-panel">
         {header}
         <div className="small-footer">
-          <small>{t('Best on a tablet or computer', 'Am besten auf Tablet oder Computer')}</small>
+          <div>
+            <small>{t('Best on a tablet or computer', 'Am besten auf Tablet oder Computer')}</small>
+            <small>{t('Turn up the volume to hear the city', 'Mach lauter, um die Stadt zu hören')}</small>
+          </div>
           <Languages />
         </div>
       </section>

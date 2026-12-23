@@ -36,6 +36,9 @@ body,
 }
 
 .credits {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
   position: absolute;
   z-index: 3;
   bottom: 10px;

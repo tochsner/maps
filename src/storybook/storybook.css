@@ -12,10 +12,6 @@
   animation: story-card-open 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.story-card-legend {
-  border: 3px solid var(--tint);
-}
-
 .story-card h3 {
   margin: 0;
   font-size: 18px;
@@ -33,7 +29,7 @@
   font-size: 12px;
 }
 
-.story-card-legend small {
+.story-card small {
   color: color-mix(in srgb, var(--tint), var(--ink) 35%);
   font-size: 14px;
 }

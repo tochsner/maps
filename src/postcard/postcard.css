@@ -48,3 +48,16 @@
     animation: none;
   }
 }
+
+.postcard-dialog,
+.postcard-dialog::backdrop {
+  transition:
+    opacity 0.16s,
+    display 0.16s allow-discrete,
+    overlay 0.16s allow-discrete;
+}
+
+.postcard-dialog:not([open]),
+.postcard-dialog:not([open])::backdrop {
+  opacity: 0;
+}

@@ -2,6 +2,8 @@ import latinFontUrl from '@fontsource/fredoka/files/fredoka-latin-500-normal.wof
 import latinExtendedFontUrl from '@fontsource/fredoka/files/fredoka-latin-ext-500-normal.woff2?url'
 import type { ExpressionSpecification, LayerSpecification, Map as MapLibreMap, StyleSpecification } from 'maplibre-gl'
 import { getLanguage, type Language } from '../i18n'
+import { NIGHT_LIGHT } from '../watercolor/Sunlight'
+import { BUILDING_LAYERS } from './buildings'
 import positron from './positron.json'
 import { IS_WALKABLE } from './walkableRoads'
 
@@ -20,21 +22,23 @@ const GRASS_LAYER: LayerSpecification = {
   paint: { 'fill-color': GRASS_COLOR },
 }
 
-// low from afar, so that the houses rise out of the ground while zooming in
-const BUILDINGS_LAYER: LayerSpecification = {
-  id: 'buildings_3d',
-  type: 'fill-extrusion',
-  source: 'openmaptiles',
-  'source-layer': 'building',
-  minzoom: 14,
-  filter: ['!=', ['get', 'hide_3d'], true],
+// barely visible, just enough to feel where the hills are
+const HILLS_LAYER: LayerSpecification = {
+  id: 'hills',
+  type: 'hillshade',
+  source: 'elevation',
   paint: {
-    'fill-extrusion-color': ['interpolate', ['linear'], ['get', 'render_height'], 0, '#e6e6e8', 25, '#dadadd', 80, '#c8c9cf'],
-    'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 14, 0, 15.2, ['get', 'render_height']],
-    'fill-extrusion-base': ['interpolate', ['linear'], ['zoom'], 14, 0, 15.2, ['get', 'render_min_height']],
-    'fill-extrusion-opacity': 0.9,
+    'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 10, 0.22, 14, 0.3, 17, 0.2],
+    'hillshade-shadow-color': '#4d5a78',
+    'hillshade-highlight-color': '#ffffff',
+    'hillshade-accent-color': '#6b7a80',
+    'hillshade-illumination-anchor': 'map',
   },
 }
+
+// the ground and the streets get darker up close, where white houses stand on them
+const GROUND_COLOR: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 13, 'rgb(240, 240, 238)', 15, 'rgb(221, 222, 222)']
+const STREET_COLOR: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 13, '#ffffff', 15, 'rgb(208, 209, 211)']
 
 const PATH_COLOR = 'rgb(255, 240, 208)'
 const TRAM_TRACK_COLOR = 'rgb(190, 176, 200)'
@@ -62,12 +66,23 @@ function createMapStyle(): StyleSpecification {
   const woodIndex = style.layers.findIndex(({ id }) => id === 'landcover_wood')
   style.layers.splice(woodIndex, 0, GRASS_LAYER)
 
-  // soft light, so that the shaded walls do not look like holes at night
-  style.light = { anchor: 'map', color: '#ffffff', intensity: 0.22, position: [1.5, 210, 40] }
+  // on top of forests and meadows, but beneath rivers and streets
+  style.sources.elevation = {
+    type: 'raster-dem',
+    tiles: ['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'],
+    encoding: 'terrarium',
+    tileSize: 512,
+    // hills are large, and finer details would need many more tiles
+    maxzoom: 12,
+    attribution: '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>',
+  }
+  style.layers.splice(style.layers.findIndex(({ id }) => id === 'waterway'), 0, HILLS_LAYER)
+
+  style.light = NIGHT_LIGHT
 
   // on top of the streets, but beneath all labels
   const labelIndex = style.layers.findIndex(({ type }) => type === 'symbol')
-  style.layers.splice(labelIndex, 0, BUILDINGS_LAYER)
+  style.layers.splice(labelIndex, 0, ...BUILDING_LAYERS)
 
   // names of fountains would be as large as those of lakes
   for (const layer of style.layers) {
@@ -80,6 +95,8 @@ function createMapStyle(): StyleSpecification {
   style.layers = style.layers.filter(({ id }) => !id.includes('shield'))
 
   for (const layer of style.layers) {
+    if (layer.id === 'background' && layer.type === 'background') layer.paint = { 'background-color': GROUND_COLOR }
+    if (layer.id === 'landuse_residential' && layer.type === 'fill') layer.paint = { ...layer.paint, 'fill-color': GROUND_COLOR }
     if (layer.id === 'water' && layer.type === 'fill') layer.paint = { 'fill-color': WATER_COLOR }
     if (layer.id === 'waterway' && layer.type === 'line') layer.paint = { 'line-color': WATER_COLOR }
     if (layer.id === 'park' && layer.type === 'fill') layer.paint = { 'fill-color': PARK_COLOR }
@@ -95,7 +112,7 @@ function createMapStyle(): StyleSpecification {
     if (layer.id.startsWith('highway_major') && layer.type === 'line') {
       const extra = layer.id.endsWith('casing') ? 1.5 : 0
       const width: ExpressionSpecification = ['interpolate', ['exponential', 1.5], ['zoom'], 10, 1 + extra, 13, 2 + extra, 20, 20 + extra]
-      layer.paint = { ...layer.paint, 'line-width': width }
+      layer.paint = { ...layer.paint, 'line-width': width, ...(layer.id.endsWith('inner') && { 'line-color': STREET_COLOR }) }
     }
     if (layer.id === 'railway_transit' && layer.type === 'line') {
       layer.minzoom = 13

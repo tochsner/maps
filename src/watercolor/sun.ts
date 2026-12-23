@@ -32,3 +32,13 @@ export function getSunAltitude([x, y]: [number, number], sun: [number, number, n
     + Math.sin(latitude) * sun[2]
   return Math.asin(Math.min(Math.max(sine, -1), 1)) / RADIANS
 }
+
+/** Returns the direction of the sun in degrees clockwise from north, at a web mercator position (0 to 1). */
+export function getSunAzimuth([x, y]: [number, number], sun: [number, number, number]): number {
+  const longitude = (2 * x - 1) * Math.PI
+  const latitude = Math.atan(Math.sinh(Math.PI * (1 - 2 * y)))
+  const east = -Math.sin(longitude) * sun[0] + Math.cos(longitude) * sun[1]
+  const north = Math.cos(latitude) * sun[2]
+    - Math.sin(latitude) * (Math.cos(longitude) * sun[0] + Math.sin(longitude) * sun[1])
+  return (Math.atan2(east, north) / RADIANS + 360) % 360
+}

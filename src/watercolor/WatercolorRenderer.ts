@@ -7,6 +7,7 @@ import { invert, multiply, project, translateAndScale, type Mat3 } from './mat3'
 import { decodeRain, RADAR_MAX_ZOOM } from './radarColors'
 import { RasterField, type MercatorBounds, type RasterGrid } from './RasterField'
 import { getSunAltitude, getSunDirection } from './sun'
+import { Sunlight } from './Sunlight'
 import { createUniformWeatherGrid, WeatherField, type Weather, type WeatherGrid } from './WeatherField'
 import { FRAGMENT_SHADER, MAX_NOISE_FEATURE, NOISE_SIZE, VERTEX_SHADER } from './shaders'
 
@@ -52,6 +53,7 @@ export class WatercolorRenderer {
   private resources: Resources | null = null
   private lampLight: LampLight | null = null
   private labelColors: LabelColors | null = null
+  private sunlight: Sunlight | null = null
   private readonly uploadedRasters = new Map<WebGLTexture, RasterGrid>()
   private uploadedWeather: WeatherGrid | null = null
   private simulatedWeather: WeatherGrid | null = null
@@ -98,6 +100,7 @@ export class WatercolorRenderer {
     this.uploadedRasters.clear()
     this.lampLight = new LampLight(map, gl)
     if (this.labelColors?.map !== map) this.labelColors = new LabelColors(map)
+    if (this.sunlight?.map !== map) this.sunlight = new Sunlight(map)
     this.uploadedWeather = null
     this.resources = {
       program: createProgram(gl, VERTEX_SHADER, FRAGMENT_SHADER),
@@ -141,7 +144,7 @@ export class WatercolorRenderer {
     const sun = getSunDirection(this.getShownTime())
     // load the city lights ahead of the night, because they can take a while
     this.cityLightsField.request(viewport, zoom)
-    this.updateLabels(viewport, sun)
+    this.updateStyle(viewport, sun)
 
     const rainGrid = this.rainField.grid ?? EMPTY_RASTER
     gl.activeTexture(gl.TEXTURE1)
@@ -218,13 +221,15 @@ export class WatercolorRenderer {
     )
   }
 
-  private updateLabels({ west, north, east, south }: MercatorBounds, sun: [number, number, number]) {
-    const isNight = getSunAltitude([(west + east) / 2, (north + south) / 2], sun) < NIGHT_LABELS_ALTITUDE
+  private updateStyle({ west, north, east, south }: MercatorBounds, sun: [number, number, number]) {
+    const center: [number, number] = [(west + east) / 2, (north + south) / 2]
+    const isNight = getSunAltitude(center, sun) < NIGHT_LABELS_ALTITUDE
 
     // the style must not change while the map is rendering
-    const labelColors = this.labelColors
+    const { labelColors, sunlight } = this
     queueMicrotask(() => {
       if (this.map && this.map === labelColors?.map) labelColors.setNight(isNight)
+      if (this.map && this.map === sunlight?.map) sunlight.update(center, sun)
     })
   }
 

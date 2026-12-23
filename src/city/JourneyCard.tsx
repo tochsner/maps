@@ -1,7 +1,8 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { Fragment, useEffect, useState, type CSSProperties } from 'react'
 import { t } from '../i18n'
+import { getTune } from '../sound/tunes'
 import { getPersonTint } from '../tints'
-import { describeOrigin } from './countries'
+import { describeBackground, describeTraits, getGoalLabel } from './describePerson'
 import type { Position } from './geometry'
 import { getRemainingMeters } from './walkers'
 import type { Journey } from './useJourney'
@@ -17,8 +18,7 @@ type Props = {
 /** Tells who is followed, where they are going and what they find there. */
 export function JourneyCard({ journey, onClose, onShow }: Props) {
   const { walker, destination } = journey
-  const { name, age, country, funFact } = walker.character
-  const profession = t(...walker.character.profession)
+  const { name, age } = walker.character
   const [meters, setMeters] = useState(() => getRemainingMeters(walker, Date.now()))
 
   useEffect(() => {
@@ -27,40 +27,56 @@ export function JourneyCard({ journey, onClose, onShow }: Props) {
   }, [walker])
 
   const hasArrived = meters <= 0
-  const goal = destination && (
-    <button type="button" className="journey-link" title={t('Show on the map', 'Auf der Karte zeigen')} onClick={() => onShow(destination.position)}>
-      {t(...destination.name)}
-    </button>
-  )
+  const { event, detail } = destination ?? {}
+  const tune = getTune(walker.taste)
   return (
-    <section className="journey-card" style={{ '--tint': getPersonTint(name) } as CSSProperties}>
+    <section className="journey-card person" style={{ '--tint': getPersonTint(name) } as CSSProperties}>
       <button type="button" aria-label={t('Stop following', 'Nicht mehr folgen')} onClick={onClose}>
         ×
       </button>
       <h3>
-        {name}, {age}
+        {name} <small>{age}</small>
       </h3>
-      <p>
-        {describeOrigin(country)}
-        {walker.isTourist && t(', on vacation', ', in den Ferien')}
-        <br />
-        {profession[0].toUpperCase()}
-        {profession.slice(1)}
-      </p>
-      {hasArrived ? (
-        <p className="journey-goal">{goal ? <>{t('Arrived:', 'Angekommen:')} {goal}</> : t('Home at last. Good night!', 'Endlich zu Hause. Gute Nacht!')}</p>
-      ) : (
-        <p className="journey-goal">
-          {Math.ceil(meters / 10) * 10} m {goal ? <>{t('to', 'bis')} {goal}</> : t('to home', 'bis nach Hause')}
-        </p>
+      <p>{describeBackground(walker)}</p>
+      <dl>
+        <dt>{hasArrived ? t('Arrived', 'Angekommen') : getGoalLabel()}</dt>
+        <dd>
+          {destination ? (
+            <button type="button" className="journey-link" title={t('Show on the map', 'Auf der Karte zeigen')} onClick={() => onShow(destination.position)}>
+              {t(...destination.name)}
+            </button>
+          ) : (
+            t('Home', 'Nach Hause')
+          )}
+          {!hasArrived && <small>{t(`${roundUp(meters)} m to go`, `Noch ${roundUp(meters)} m`)}</small>}
+          {event && (
+            <small>
+              {event.title}, {event.time}
+            </small>
+          )}
+          {hasArrived && detail && <small>{t(...detail)}</small>}
+        </dd>
+        {describeTraits(walker).map(({ label, value, detail }) => (
+          <Fragment key={label}>
+            <dt>{label}</dt>
+            <dd>
+              {value}
+              {detail && <small>{detail}</small>}
+            </dd>
+          </Fragment>
+        ))}
+      </dl>
+      {tune && (
+        <footer>
+          <a href={tune.url} target="_blank" rel="noreferrer">
+            {t('Hear all of it on Apple Music', 'Ganz hören auf Apple Music')}
+          </a>
+        </footer>
       )}
-      {destination?.event && (
-        <p>
-          {destination.event.title}, {destination.event.time}
-        </p>
-      )}
-      {hasArrived && destination?.detail && <p>{t(...destination.detail)}</p>}
-      <p>★ {t(...funFact)}</p>
     </section>
   )
+}
+
+function roundUp(meters: number) {
+  return Math.ceil(meters / 10) * 10
 }

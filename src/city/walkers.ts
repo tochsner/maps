@@ -3,11 +3,15 @@ import type { Crowd } from './crowds'
 import { pickCharacter, type Character } from './characters'
 import type { FootfallStreet } from './footfall'
 import { Route, type Position } from './geometry'
+import { pickGroup } from './groups'
 import { DOG_LOOK, LOOK_COUNT, TOURIST_LOOK } from './people'
 
 export const METERS_PER_DEGREE = 111_320
 export const LONGITUDE_SCALE = Math.cos((47.38 * Math.PI) / 180)
 const SLICES = 40
+
+/** How many of the people on the streets are drawn, so that the map stays readable. */
+export const DRAWN_SHARE = 4 / 9
 
 // people keep to both sides of a street
 const STREET_WIDTH = 6
@@ -31,6 +35,9 @@ const SHARES: [Gait, number][] = [
 // older people take their time
 const CALM_AGE = 68
 
+// how many of those who walk have headphones on
+const LISTENER_SHARE = 0.25
+
 const CLOTHES: [number, number, number][] = [
   [244, 211, 158],
   [235, 138, 108],
@@ -47,6 +54,8 @@ export type Person = {
   /** Which drawing shows them. */
   look: number
   color: [number, number, number]
+  /** From 0 to 1 for those with headphones on, which decides what they are listening to. */
+  taste?: number
 }
 
 export type Walker = Person & {
@@ -87,15 +96,16 @@ export type Chat = { elapsedMs: number; round: number; partner: Position; areDog
 /** The course of a street, as its left and right border in slices from south to north. */
 export type Street = { borders: { left: Position; right: Position }[]; length: number }
 
-/** Creates as many walkers as there are on the counted streets at a time. */
+/** Creates walkers for the drawn share of the people who are on the counted streets at a time. */
 export function createWalkers(crowds: Crowd[]): Walker[] {
   return crowds.flatMap(({ outline, northbound, southbound }) => {
     const street = createStreet(outline)
+    const center = getCenter(street)
     const seconds = street.length / MEAN_SPEED
     const create = (perHour: number, direction: number) =>
-      Array.from({ length: Math.round((perHour / 3600) * seconds) }, () => ({
+      Array.from({ length: Math.round((perHour / 3600) * seconds * DRAWN_SHARE) }, () => ({
         street,
-        ...createLoop(direction),
+        ...createLoop(direction, center),
         start: Math.random() * street.length,
         side: 0.12 + 0.76 * Math.random(),
       }))
@@ -103,17 +113,32 @@ export function createWalkers(crowds: Crowd[]): Walker[] {
   })
 }
 
-function createLoop(direction: number) {
-  const person = createPerson()
+/** Returns the middle of a street, around which its people walk up and down. */
+function getCenter({ borders }: Street): Position {
+  const { left, right } = borders[Math.floor(borders.length / 2)]
+  return [(left[0] + right[0]) / 2, (left[1] + right[1]) / 2]
+}
+
+function createLoop(direction: number, position: Position) {
+  const person = createPerson(position)
   return {
     ...person,
+    taste: chooseTaste(),
     course: { kind: 'loop' } as const,
     speed: direction * SPEEDS[person.gait] * (0.85 + 0.3 * Math.random()),
   }
 }
 
-export function createPerson(): Person {
-  const { isTourist, ...character } = pickCharacter()
+/** Returns the taste in music of someone who walks alone, if they have headphones on. */
+export function chooseTaste() {
+  return Math.random() < LISTENER_SHARE ? Math.random() : undefined
+}
+
+/** Creates someone who fits to where they are. */
+export function createPerson(position: Position): Person {
+  const group = pickGroup(position)
+  const character = pickCharacter(group)
+  const isTourist = group === 'tourist'
   return {
     character,
     isTourist,
@@ -152,6 +177,7 @@ function pairUp(walkers: Walker[]): Walker[] {
       return {
         ...walker,
         gait: 'walk',
+        taste: undefined,
         look: haveDogs ? DOG_LOOK : walker.look,
         course: { kind: 'meeting', at, reach, isFirst },
         speed: SPEEDS.walk,
@@ -163,7 +189,7 @@ function pairUp(walkers: Walker[]): Walker[] {
   return [...pairs, ...walkers.slice(pairs.length)]
 }
 
-/** Creates about as many walkers as are predicted for the streets without a counter. */
+/** Creates walkers for the drawn share of the people who are predicted for the streets without a counter. */
 export function createPredictedWalkers(streets: FootfallStreet[]): Walker[] {
   return streets.flatMap((street) => {
     const walkers = predictedWalkers.get(street) ?? createWalkersAlong(street)
@@ -177,7 +203,7 @@ const predictedWalkers = new WeakMap<FootfallStreet, Walker[]>()
 
 function createWalkersAlong({ path, perHour }: FootfallStreet): Walker[] {
   const route = new Route(path)
-  const expected = (perHour / 3600) * (route.length / MEAN_SPEED)
+  const expected = (perHour / 3600) * (route.length / MEAN_SPEED) * DRAWN_SHARE
 
   // most streets only have someone from time to time
   const count = Math.floor(expected + Math.random())
@@ -185,7 +211,7 @@ function createWalkersAlong({ path, perHour }: FootfallStreet): Walker[] {
   const street = createStreetAlong(route)
   const walkers = Array.from({ length: count }, () => ({
     street,
-    ...createLoop(Math.random() < 0.5 ? -1 : 1),
+    ...createLoop(Math.random() < 0.5 ? -1 : 1, route.getPosition(route.length / 2)),
     start: Math.random() * route.length,
     side: Math.random() < 0.5 ? 0.2 * Math.random() : 1 - 0.2 * Math.random(),
   }))

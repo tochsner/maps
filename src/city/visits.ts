@@ -6,8 +6,8 @@ import type { Place, PlaceKind } from './places'
 import { ARRIVAL_METERS, getCast, move, walk, WALK_MS, type Scene } from './scenes'
 
 // how often someone goes in or comes out
-const EVENT_VISIT_MS = 3_500
-const PLACE_VISIT_MS = 11_000
+const EVENT_VISIT_MS = 7_900
+const PLACE_VISIT_MS = 24_750
 
 const VISITED_KINDS: PlaceKind[] = ['restaurant', 'cafe', 'bar', 'takeaway', 'icecream', 'market', 'rink', 'museum']
 
@@ -30,7 +30,7 @@ function createVisitScene(id: string, name: string, door: Position, everyMs: num
   const entering: Text = [`Going into ${name}`, `Geht hinein: ${name}`]
   const leaving: Text = [`Coming out of ${name}`, `Kommt heraus: ${name}`]
   const place = (now: number) => {
-    const people = getCast(`visits/${id}`, REGULAR_COUNT)
+    const people = getCast(`visits/${id}`, REGULAR_COUNT, door, true)
     // not every door opens at the same moment
     const time = now + people[0].seed * everyMs
     const last = Math.floor(time / everyMs)

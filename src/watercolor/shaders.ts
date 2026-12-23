@@ -123,6 +123,18 @@ vec3 getTemperatureTint(float celsius) {
   return mix(tint, vec3(0.93, 0.5, 0.42), smoothstep(32.0, 42.0, celsius));
 }
 
+// how little of the tint streets and houses take on by day
+const float GRAYNESS = 0.8;
+
+// keeps gray surfaces gray by day, while plants and water show the temperature
+vec3 calmTint(vec3 tint, vec3 color, float night) {
+  float saturation = max(color.r, max(color.g, color.b)) - min(color.r, min(color.g, color.b));
+  float neutral = 1.0 - smoothstep(0.05, 0.16, saturation);
+  // white stays almost white
+  vec3 gray = vec3(mix(dot(tint, LUMINANCE), 1.0, 0.7));
+  return mix(tint, gray, GRAYNESS * neutral * (1.0 - night));
+}
+
 // how far the wind displaces the map at this pixel, in device pixels
 vec2 getWiggle(vec2 paper, vec2 wind) {
   float speed = length(wind);
@@ -224,16 +236,23 @@ vec3 enrich(vec3 color, float amount) {
   return max(mix(vec3(dot(color, LUMINANCE)), color, amount), 0.0);
 }
 
-// lights the map by the sun, the moon, city lights and street lamps
-vec3 illuminate(vec3 color, vec2 pixel, float wet) {
+// the height of the sun above the horizon in degrees
+float getSunAltitude() {
   vec2 mercator = transform(uNdcToMercator, vNdc);
   float longitude = (2.0 * mercator.x - 1.0) * PI;
   float latitude = atan(sinh(PI * (1.0 - 2.0 * mercator.y)));
   vec3 zenith = vec3(cos(latitude) * vec2(cos(longitude), sin(longitude)), sin(latitude));
-  float altitude = degrees(asin(clamp(dot(zenith, uSunDirection), -1.0, 1.0)));
+  return degrees(asin(clamp(dot(zenith, uSunDirection), -1.0, 1.0)));
+}
 
-  // twilight lasts until the sun is well below the horizon
-  float night = 1.0 - smoothstep(-10.0, 3.0, altitude);
+// twilight lasts until the sun is well below the horizon
+float getNight(float altitude) {
+  return 1.0 - smoothstep(-10.0, 3.0, altitude);
+}
+
+// lights the map by the sun, the moon, city lights and street lamps
+vec3 illuminate(vec3 color, vec2 pixel, float wet, float altitude) {
+  float night = getNight(altitude);
   float dusk = exp(-pow((altitude + 1.0) / 4.0, 2.0));
   vec3 ambient = mix(vec3(1.0), MOONLIGHT, night) * mix(vec3(1.0), DUSK, dusk);
 
@@ -275,12 +294,14 @@ void main() {
   vec3 tint = mix(vec3(1.0), getTemperatureTint(celsius), weather.a);
 
   vec2 pixel = gl_FragCoord.xy + getWiggle(paper, wind);
-  vec3 dryColor = enrich(texture(uScene, pixel / uResolution).rgb, 1.25) * tint;
+  vec3 scene = texture(uScene, pixel / uResolution).rgb;
+  float altitude = getSunAltitude();
+  vec3 dryColor = enrich(scene, 1.25) * calmTint(tint, scene, getNight(altitude));
 
   float warmth = smoothstep(5.0, 30.0, celsius) * weather.a;
   float wet;
   vec3 color = paintRain(dryColor, tint, warmth, paper, pixel, wet);
-  color = illuminate(color, pixel, wet);
+  color = illuminate(color, pixel, wet, altitude);
 
   // darken the edges a bit, which draws the eye to the center
   color *= 1.0 - 0.16 * smoothstep(0.5, 1.5, length(vNdc));

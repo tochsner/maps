@@ -1,7 +1,8 @@
-import { PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
+import { LineLayer, PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import { ZOOMS } from '../zooms'
 import { AnimatedLayer } from './AnimatedLayer'
 import type { Position } from './geometry'
+import { getLuck } from './luck'
 import { placeVehicle, type PlacedVehicle, type Vehicle } from './vehicles'
 
 const MIN_BODY_ZOOM = 13.5
@@ -12,6 +13,8 @@ type Props = { vehicles: Vehicle[] }
 /** Trams, buses, trains and boats, as dots from afar and in their real size from nearby. */
 export class VehicleLayer extends AnimatedLayer<Props> {
   static layerName = 'VehicleLayer'
+
+  private readonly isStill = matchMedia('(prefers-reduced-motion: reduce)').matches
 
   renderLayers() {
     const { zoom, metersPerPixel } = this.context.viewport
@@ -67,7 +70,7 @@ export class VehicleLayer extends AnimatedLayer<Props> {
         getRadius: 1.3,
         radiusMinPixels: 1.4,
       }),
-      ...(zoom >= ZOOMS.people ? this.renderEyes(vehicles) : []),
+      ...(zoom >= ZOOMS.people ? this.renderEyes(vehicles, now) : []),
       zoom >= ZOOMS.icons &&
         new TextLayer<PlacedVehicle>(this.getSubLayerProps({ id: 'lines' }), {
           data: vehicles,
@@ -88,10 +91,21 @@ export class VehicleLayer extends AnimatedLayer<Props> {
     ]
   }
 
-  /** Gives every vehicle a pair of eyes that look ahead. */
-  private renderEyes(vehicles: PlacedVehicle[]) {
-    const eyes = vehicles.flatMap(({ body }) => getEyes(body))
-    const shared = { data: eyes, radiusUnits: 'meters' as const, pickable: false }
+  /** Gives some of the trams and buses a pair of eyes that look ahead and wink from time to time. */
+  private renderEyes(vehicles: PlacedVehicle[], now: number) {
+    const eyes = vehicles.flatMap(({ vehicle, body }) => {
+      const luck = getEyeLuck(vehicle)
+      if (luck >= SHARE_WITH_EYES) return []
+      const [left, right] = getEyes(body)
+      return left ? [{ ...left, isClosed: !this.isStill && isWinking(luck, now) }, right] : []
+    })
+    const shared = { data: eyes.filter(({ isClosed }) => !isClosed), radiusUnits: 'meters' as const, pickable: false }
+    const lids = {
+      data: eyes.filter(({ isClosed }) => isClosed),
+      getSourcePosition: ({ lid }: Eye) => lid[0],
+      getTargetPosition: ({ lid }: Eye) => lid[1],
+      pickable: false,
+    }
     return [
       new ScatterplotLayer<Eye>(this.getSubLayerProps({ id: 'eyes' }), {
         ...shared,
@@ -111,16 +125,42 @@ export class VehicleLayer extends AnimatedLayer<Props> {
         getRadius: 0.8,
         radiusMinPixels: 1.4,
       }),
+      new LineLayer<Eye>(this.getSubLayerProps({ id: 'lid-rims' }), { ...lids, getColor: [61, 49, 64], getWidth: 5 }),
+      new LineLayer<Eye>(this.getSubLayerProps({ id: 'lids' }), { ...lids, getColor: [255, 255, 255], getWidth: 2 }),
     ]
   }
 }
 
-type Eye = { position: Position; pupil: Position }
+const SHARE_WITH_EYES = 0.3
+
+/** Returns a number from 0 to 1 that stays the same for a trip, so that eyes do not come and go. Only trams and buses can be lucky. */
+function getEyeLuck({ trip }: Vehicle) {
+  if (trip.type !== 'tram' && trip.type !== 'bus') return 1
+  const seed = [...String(trip.id)].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 100_003, 7)
+  return getLuck(seed)
+}
+
+const WINK_MS = 350
+const WINK_EVERY_MS = 9000
+
+/** Spreads the winks of different vehicles over time. */
+function isWinking(luck: number, now: number) {
+  return (now + (luck / SHARE_WITH_EYES) * WINK_EVERY_MS) % WINK_EVERY_MS < WINK_MS
+}
+
+type Eye = {
+  position: Position
+  pupil: Position
+  /** The line that a closed eye leaves. */
+  lid: [Position, Position]
+  isClosed: boolean
+}
 
 const DEGREES_PER_METER = 1 / 111_320
 const EYE_DISTANCE = 1.7
 const EYE_SETBACK = 2.5
 const GAZE = 0.6
+const LID_WIDTH = 2.6
 
 function getEyes(body: Position[]): Eye[] {
   const front = body[body.length - 1]
@@ -137,6 +177,8 @@ function getEyes(body: Position[]): Eye[] {
   return [-EYE_DISTANCE, EYE_DISTANCE].map((aside) => ({
     position: place(-EYE_SETBACK, aside),
     pupil: place(-EYE_SETBACK + GAZE, aside),
+    lid: [place(-EYE_SETBACK, aside - LID_WIDTH / 2), place(-EYE_SETBACK, aside + LID_WIDTH / 2)],
+    isClosed: false,
   }))
 }
 

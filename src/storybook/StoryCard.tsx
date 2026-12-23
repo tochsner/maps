@@ -21,7 +21,7 @@ export function StoryCard({ story, viewport, onClose }: Props) {
   const tint = { '--tint': TINTS[kind] } as CSSProperties
 
   return (
-    <article className={`story-card story-card-${kind}`} style={{ left, width: WIDTH, ...vertical, ...tint }}>
+    <article className="story-card" style={{ left, width: WIDTH, ...vertical, ...tint }}>
       <button type="button" aria-label={t('Close', 'Schliessen')} onClick={onClose}>
         ×
       </button>

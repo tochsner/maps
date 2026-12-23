@@ -16,14 +16,14 @@ const LEAVE_DELAY_MS = 200
 
 const MAX_CLICK_PIXELS = 5
 
-type Props = { listings: Listing[]; viewport: Viewport; onPlay: (isPlaying: boolean) => void; onActivate: (kind: VenueKind | null) => void }
+type Props = { listings: Listing[]; viewport: Viewport; isHushed: boolean; onPlay: (isPlaying: boolean) => void; onActivate: (kind: VenueKind | null) => void }
 
 /**
  * Marks each venue with an icon, which opens a list of what is on next when zoomed in.
  * A click anywhere else closes the lists.
- * The closest concert plays by itself, louder and louder as the map gets closer to it.
+ * The closest concert plays by itself, louder and louder as the map gets closer to it, unless something else is playing.
  */
-export const VenueMarkers = memo(function VenueMarkers({ listings, viewport, onPlay, onActivate }: Props) {
+export const VenueMarkers = memo(function VenueMarkers({ listings, viewport, isHushed, onPlay, onActivate }: Props) {
   const [hovered, setHovered] = useState<string | null>(null)
   const [pinned, setPinned] = useState<string | null>(null)
   const [isDismissed, setIsDismissed] = useState(false)
@@ -66,7 +66,7 @@ export const VenueMarkers = memo(function VenueMarkers({ listings, viewport, onP
 
   const active = hovered ?? pinned
 
-  const audible = viewport.zoom >= ZOOMS.videos ? findAudibleConcert(listings, viewport) : null
+  const audible = viewport.zoom >= ZOOMS.videos && !isHushed ? findAudibleConcert(listings, viewport) : null
   const activeKind = listings.find(({ venue }) => venue.id === active)?.venue.kind
   const visibleKind = viewport.zoom >= ZOOMS.cards ? (activeKind ?? null) : null
   useEffect(() => onActivate(visibleKind), [onActivate, visibleKind])

@@ -39,7 +39,7 @@ import { createVisitScenes } from './city/visits'
 import { VehicleLayer } from './city/VehicleLayer'
 import { prepareVehicles, type PlacedVehicle } from './city/vehicles'
 import { WalkerLayer } from './city/WalkerLayer'
-import { createPredictedWalkers, createWalkers, placeWalker, setPace } from './city/walkers'
+import { createPredictedWalkers, createWalkers, DRAWN_SHARE, placeWalker, setPace } from './city/walkers'
 import './city/city.css'
 import type { VenueKind } from './events/program'
 import { useListings } from './events/useListings'
@@ -47,8 +47,12 @@ import { VenueMarkers } from './events/VenueMarkers'
 import { getCityName, t, useLanguage } from './i18n'
 import { createPostcard } from './postcard/createPostcard'
 import { PostcardDialog } from './postcard/PostcardDialog'
+import { getTune, loadTunes } from './sound/tunes'
+import { Leaving } from './Leaving'
+import { useIsSmall } from './useIsSmall'
+import { useSong } from './sound/useSong'
 import { useSoundscape } from './sound/useSoundscape'
-import { createLandmarkLayer, createStoryLayers } from './storybook/layers'
+import { createLandmarkLayer, createStoryLayer } from './storybook/layers'
 import { Hint } from './storybook/Hint'
 import { LoadingScreen } from './storybook/LoadingScreen'
 import { StoryCard } from './storybook/StoryCard'
@@ -98,6 +102,9 @@ const FLAT_PARAMETERS = { depthCompare: 'always' } as const
 const NO_PADDING = { top: 0, bottom: 0, left: 0, right: 0 }
 const BASE_MAP_CSS: CSSProperties = { position: 'absolute', zIndex: -1 }
 
+// where 1 is the usual volume
+const LOW_VOLUME = 0.5
+
 function App() {
   const language = useLanguage()
   const radarFrameUrl = useRadarFrame()
@@ -110,6 +117,7 @@ function App() {
   const now = useNow()
   const [city, setCity] = useState(CITIES[0])
   const [startView, setStartView] = useState<MapViewState>(() => getCloseView(CITIES[0]))
+  const isSmall = useIsSmall()
   const [zoom, setZoom] = useState(CLOSE_VIEW.zoom)
   const [here, setHere] = useState(CITIES[0].mainStation)
   const [hoveredStop, setHoveredStop] = useState<Stop | null>(null)
@@ -142,11 +150,12 @@ function App() {
   const walkerCount = useMemo(() => {
     if (!viewport || zoom < ZOOMS.icons) return 0
     const [west, south, east, north] = viewport.getBounds()
-    return walkers.filter((walker) => {
+    const drawnCount = walkers.filter((walker) => {
       // where they started is close enough to where they are
       const [longitude, latitude] = placeWalker(walker, 0)
       return longitude > west && longitude < east && latitude > south && latitude < north
     }).length
+    return drawnCount / DRAWN_SHARE
   }, [walkers, viewport, zoom])
   const weather = useCurrentWeather(city)
   const openPlaceCount = useMemo(() => places.filter((place) => place.isOpen && !isSight(place)).length, [places])
@@ -219,6 +228,12 @@ function App() {
   }, [])
   const { ride, start: startRide, stop: stopRide, lookAround, lookBack } = useRide(vehicles, moveCamera)
 
+  useEffect(() => void loadTunes(), [])
+
+  // whoever is followed shares their headphones, except while a trailer or concert was opened
+  const tune = hasSounds ? getTune(journey?.walker.taste) : undefined
+  useSong({ song: tune, isPaused: isVideoPlaying, volume })
+
   const stations = useMemo(() => {
     const trainStops = new Set(
       (transit?.trips ?? []).filter(({ type }) => type === 'train').flatMap(({ legs }) => legs.map(({ stop }) => stop)),
@@ -229,7 +244,7 @@ function App() {
     isEnabled: hasSounds,
     onMusic: setMusicPlace,
     volume,
-    isVideoPlaying,
+    isHushed: isVideoPlaying || tune !== undefined,
     viewport,
     map,
     places,
@@ -287,13 +302,20 @@ function App() {
   }
 
   const isBusy = Boolean(journey || ride || story || postcard)
-  const { idea, finishIdea } = useIdeas(showIdeas && hasExplored && !isBusy)
+  const { idea, finishIdea } = useIdeas({
+    isActive: showIdeas && hasExplored && !isBusy,
+    isSmall,
+    isQuiet: !hasSounds || volume < LOW_VOLUME,
+  })
   useEffect(() => {
     if (activeVenueKind === 'cinema' || activeVenueKind === 'concert') finishIdea(activeVenueKind)
   }, [activeVenueKind, finishIdea])
   useEffect(() => {
     if (musicPlace) finishIdea('music')
   }, [musicPlace, finishIdea])
+  useEffect(() => {
+    if (tune) finishIdea('headphones')
+  }, [tune, finishIdea])
 
   const showStop = ({ layer, object }: PickingInfo) => setHoveredStop(layer?.id === 'stops' ? object : null)
   const selectSpot = ({ layer, object, coordinate }: PickingInfo, event: { srcEvent: Event }) => {
@@ -328,7 +350,7 @@ function App() {
   const getActiveTint = () => {
     if (ride) return ride.vehicle.trip.color
     if (journey) return getPersonTint(journey.walker.character.name)
-    if (story && zoom >= ZOOMS.legends) return TINTS[story.kind]
+    if (story && zoom >= ZOOMS.icons) return TINTS[story.kind]
     if (activeVenueKind) return TINTS[activeVenueKind]
     return hoveredStop && zoom >= ZOOMS.icons ? TINTS.stop : undefined
   }
@@ -357,13 +379,13 @@ function App() {
     ...createPlaceLayers(places, zoom),
     new WalkerLayer({ id: 'walkers', walkers, scenes, conditions, journey, pickable: true, visible: zoom >= ZOOMS.walkers }),
     new VehicleLayer({ id: 'vehicles', vehicles, pickable: true }),
-    ...createStoryLayers(zoom),
+    createStoryLayer(zoom),
     createHereLayer(here),
     new AircraftLayer({ id: 'aircraft', aircraft, pickable: true }),
   ]
 
   return (
-    <div className={`app ${isNight ? 'night' : ''}`} style={{ '--tint': getActiveTint() } as CSSProperties}>
+    <div className={['app', isNight && 'night', isSmall && 'small'].filter(Boolean).join(' ')} style={{ '--tint': getActiveTint() } as CSSProperties}>
       <DeckGL
         ref={deck}
         initialViewState={startView}
@@ -371,7 +393,7 @@ function App() {
         layers={layers}
         parameters={FLAT_PARAMETERS}
         pickingRadius={6}
-        getTooltip={(info) => getTooltip(info, places, listings, ride?.vehicle.trip.id)}
+        getTooltip={(info) => (isSmall && opensCard(info) ? null : getTooltip(info, places, listings, ride?.vehicle.trip.id))}
         // a flight starts while deck.gl renders, when no state may change
         onViewStateChange={({ viewState, interactionState }) => {
           latestView.current = viewState as MapViewState
@@ -392,28 +414,33 @@ function App() {
               <Layer {...watercolor.layer} beforeId={FIRST_LABEL_LAYER_ID} />
             </Map>
             <ViewObserver viewport={viewport} isRiding={Boolean(ride)} onSettle={setViewport} />
-            <VenueMarkers listings={listings} viewport={viewport} onPlay={setIsVideoPlaying} onActivate={setActiveVenueKind} />
-            {story && zoom >= ZOOMS.legends && (
-              <StoryCard key={story.id} story={story} viewport={viewport} onClose={() => setStory(null)} />
-            )}
-            {hoveredStop && zoom >= ZOOMS.icons && (
-              <StopCard key={hoveredStop.id} stop={hoveredStop} viewport={viewport} now={now} />
-            )}
+            <VenueMarkers listings={listings} viewport={viewport} isHushed={tune !== undefined} onPlay={setIsVideoPlaying} onActivate={setActiveVenueKind} />
+            <Leaving value={zoom >= ZOOMS.icons ? story : null}>
+              {(story) => <StoryCard key={story.id} story={story} viewport={viewport} onClose={() => setStory(null)} />}
+            </Leaving>
+            <Leaving value={zoom >= ZOOMS.icons ? hoveredStop : null}>
+              {(stop) => <StopCard key={stop.id} stop={stop} viewport={viewport} now={now} />}
+            </Leaving>
           </>
         )}
       </DeckGL>
-      {journey && <JourneyCard key={journey.walker.character.name} journey={journey} onClose={stopJourney} onShow={showPosition} />}
-      {ride && <RideCard key={ride.vehicle.trip.id} ride={ride} onLookBack={lookBack} onClose={stopRide} />}
-      <HerePanel
+      <Leaving value={journey}>
+        {(journey) => <JourneyCard key={journey.walker.character.name} journey={journey} onClose={stopJourney} onShow={showPosition} />}
+      </Leaving>
+      <Leaving value={ride}>
+        {(ride) => <RideCard key={ride.vehicle.trip.id} ride={ride} onLookBack={lookBack} onClose={stopRide} />}
+      </Leaving>
+      {!isSmall && <HerePanel
         reach={reach}
         stops={transit?.stops ?? NOTHING}
         places={places}
         listings={listings}
         now={now}
         onLocate={locate}
-      />
+      />}
       <CityPanel
         city={city}
+        isSmall={isSmall}
         weather={weather}
         now={now}
         vehicles={vehicles}
@@ -497,7 +524,11 @@ function App() {
               max={2}
               step={0.05}
               value={volume}
-              onChange={(event) => setVolume(event.target.valueAsNumber)}
+              onChange={(event) => {
+                const next = event.target.valueAsNumber
+                setVolume(next)
+                if (next > volume && next >= LOW_VOLUME) finishIdea('volume')
+              }}
             />
           </label>
         )}
@@ -525,7 +556,9 @@ function App() {
           {!stages && missingProgram}
         </label>
       </CityPanel>
-      {postcard && <PostcardDialog postcard={postcard} cityName={getCityName(city)} onClose={() => setPostcard(null)} />}
+      <Leaving value={postcard}>
+        {(postcard) => <PostcardDialog postcard={postcard} cityName={getCityName(city)} onClose={() => setPostcard(null)} />}
+      </Leaving>
       {loading.progress >= 1 && (
         <Hint text={t('Move around and zoom in to explore!', 'Beweg dich umher und zoom hinein, um die Stadt zu entdecken!')} isVisible={!hasExplored} />
       )}
@@ -542,6 +575,11 @@ function linear(t: number) {
 
 function smooth(t: number) {
   return t * t * (3 - 2 * t)
+}
+
+/** Whether a tap shows a card, next to which a tooltip would say the same. */
+function opensCard({ layer, object }: PickingInfo) {
+  return layer?.id === 'walkers' || (layer?.id === 'vehicles' && (object as PlacedVehicle | undefined)?.vehicle.trip.type === 'tram')
 }
 
 function getCloseView({ mainStation: [longitude, latitude] }: City): MapViewState {

@@ -1,3 +1,5 @@
+import { BAR_SONGS, CAFE_SONGS } from './songs'
+
 /** How present each sound is around the listener, from 0 to 1. */
 export type Mix = {
   river: number
@@ -21,17 +23,17 @@ type Channel = keyof Mix
 
 // quiet enough to stay in the background
 const LOUDNESS: Mix = {
-  river: 0.03,
-  lake: 0.035,
-  tram: 0.07,
-  train: 0.07,
-  cafe: 0.09,
-  bar: 0.09,
-  voices: 0.025,
-  station: 0.05,
-  rain: 0.012,
-  wind: 0.02,
-  bells: 0.06,
+  river: 0.101,
+  lake: 0.118,
+  tram: 0.158,
+  train: 0.158,
+  cafe: 0.3,
+  bar: 0.203,
+  voices: 0.084,
+  station: 0.169,
+  rain: 0.027,
+  wind: 0.045,
+  bells: 0.135,
 }
 
 type Recording = {
@@ -50,8 +52,8 @@ const RECORDINGS: Partial<Record<Channel, Recording>> = {
   tram: { files: ['tram'], speed: 1, filter: { type: 'highpass', frequency: 180 } },
   train: { files: ['tram'], speed: 0.8, filter: { type: 'highpass', frequency: 140 } },
   // as if the door was half open
-  cafe: { files: ['cafe-1', 'cafe-2', 'cafe-3', 'cafe-4', 'cafe-5', 'cafe-6', 'cafe-7'], speed: 1, filter: { type: 'lowpass', frequency: 3800 } },
-  bar: { files: ['bar-1', 'bar-2', 'bar-3', 'bar-4', 'bar-5', 'bar-6'], speed: 1, filter: { type: 'lowpass', frequency: 3000 } },
+  cafe: { files: CAFE_SONGS.map(({ file }) => file), speed: 1, filter: { type: 'lowpass', frequency: 3800 } },
+  bar: { files: BAR_SONGS.map(({ file }) => file), speed: 1, filter: { type: 'lowpass', frequency: 3000 } },
 }
 
 const FADE_SECONDS = 0.8

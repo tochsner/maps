@@ -1,4 +1,5 @@
 import type { Text } from '../i18n'
+import { getGroup, type Group } from './groups'
 
 export type Character = { name: string; age: number; country: string; profession: Text; funFact: Text }
 
@@ -175,6 +176,33 @@ const RESIDENTS: Character[] = (
     ['Selam Haile', 26, 'Eritrea', ['apprentice baker', 'Bäckerin in Ausbildung'], ['Won a race by accident while catching a tram', 'Hat aus Versehen ein Rennen gewonnen, als sie aufs Tram rannte']],
     ['Yousef Khalil', 31, 'Syria', ['sound technician', 'Tontechniker'], ['Can play four songs on a glass of water', 'Kann auf einem Glas Wasser vier Lieder spielen']],
     ['Emily Carter', 38, 'United States', ['biotechnologist', 'Biotechnologin'], ['Has learned to love silent Sundays', 'Hat gelernt, stille Sonntage zu lieben']],
+    ['Annina Keller', 21, 'Switzerland', ['student of mathematics', 'Mathematikstudentin'], ['Counts stairs and is disappointed by even numbers', 'Zählt Treppenstufen und ist von geraden Zahlen enttäuscht']],
+    ['Livio Bachmann', 24, 'Switzerland', ['student of mechanical engineering', 'Maschinenbaustudent'], ['Built a toaster that also apologizes', 'Hat einen Toaster gebaut, der sich auch entschuldigt']],
+    ['Sara Zimmermann', 22, 'Switzerland', ['student of law', 'Jurastudentin'], ['Reads the terms and conditions out loud at parties', 'Liest an Partys die Geschäftsbedingungen vor']],
+    ['Nino Frei', 20, 'Switzerland', ['student of biology', 'Biologiestudent'], ['Greets every pigeon by its Latin name', 'Grüsst jede Taube mit ihrem lateinischen Namen']],
+    ['Jana Kuster', 26, 'Switzerland', ['student of computer science', 'Informatikstudentin'], ['Has fixed the bug and caused two others', 'Hat den Fehler behoben und zwei neue verursacht']],
+    ['Timo Schär', 23, 'Switzerland', ['student of history of art', 'Kunstgeschichtestudent'], ['Whispers even outside of museums', 'Flüstert auch ausserhalb von Museen']],
+    ['Elia Marti', 25, 'Switzerland', ['student of architecture', 'Architekturstudent'], ['Has slept under his desk more often than on it', 'Hat öfter unter dem Pult geschlafen als darauf']],
+    ['Laura Conti', 23, 'Italy', ['student of linguistics', 'Linguistikstudentin'], ['Collects words for the end of a loaf of bread', 'Sammelt Wörter für das Ende eines Brotes']],
+    ['Felix Hartmann', 27, 'Germany', ['student of neuroscience', 'Neurowissenschaftsstudent'], ['Forgets where he left his memory experiment', 'Vergisst, wo er sein Gedächtnisexperiment hingelegt hat']],
+    ['Inês Carvalho', 22, 'Portugal', ['student of economics', 'Ökonomiestudentin'], ['Knows the cheapest lunch in every canteen', 'Kennt das günstigste Menü in jeder Mensa']],
+    ['Camille Girard', 24, 'France', ['student of environmental science', 'Umweltstudentin'], ['Is late because she had to save a snail', 'Ist zu spät, weil sie eine Schnecke retten musste']],
+    ['Arben Gashi', 21, 'Kosovo', ['student of civil engineering', 'Bauingenieurstudent'], ['Tests every bridge by jumping on it once', 'Testet jede Brücke mit einem Sprung']],
+    ['Chen Yu', 26, 'China', ['student of quantum physics', 'Quantenphysikstudent'], ['Is and is not finished with the thesis', 'Ist mit der Arbeit fertig und auch nicht']],
+    ['Priya Nair', 25, 'India', ['student of robotics', 'Robotikstudentin'], ['Her robot waters the plants, and the carpet', 'Ihr Roboter giesst die Pflanzen, und den Teppich']],
+    ['Reto von Arx', 46, 'Switzerland', ['fund manager', 'Fondsmanager'], ['Invests privately in chocolate only', 'Legt privat nur in Schokolade an']],
+    ['Claudia Steiger', 54, 'Switzerland', ['private banker', 'Privatbankierin'], ['Keeps every secret except her fondue recipe', 'Hütet jedes Geheimnis ausser ihrem Fonduerezept']],
+    ['Pascal Egli', 31, 'Switzerland', ['trader', 'Händler'], ['Sells his lunch if the price is right', 'Verkauft sein Mittagessen, wenn der Preis stimmt']],
+    ['Monika Hauser', 43, 'Switzerland', ['credit analyst', 'Kreditanalystin'], ['Has rated all of her neighbors with stars', 'Hat alle Nachbarn mit Sternen bewertet']],
+    ['Daniel Odermatt', 38, 'Switzerland', ['compliance officer', 'Compliance-Beauftragter'], ['Asks for permission before he whistles', 'Bittet um Erlaubnis, bevor er pfeift']],
+    ['Carla Bianchi', 49, 'Italy', ['investment adviser', 'Anlageberaterin'], ['Bought her best stock because of the logo', 'Hat ihre beste Aktie wegen des Logos gekauft']],
+    ['Hans-Peter Gut', 61, 'Switzerland', ['vault keeper', 'Tresorverwalter'], ['Can never find his house keys', 'Findet nie seinen Hausschlüssel']],
+    ['Katrin Vogel', 36, 'Germany', ['risk manager', 'Risikomanagerin'], ['Carries two umbrellas', 'Hat immer zwei Regenschirme dabei']],
+    ['James Whitfield', 40, 'United Kingdom', ['currency trader', 'Devisenhändler'], ['Still counts his change three times', 'Zählt sein Wechselgeld noch immer dreimal']],
+    ['Nathalie Berset', 45, 'Switzerland', ['auditor', 'Wirtschaftsprüferin'], ['Found a missing franc after eleven years', 'Hat nach elf Jahren einen fehlenden Franken gefunden']],
+    ['Rui Fonseca', 33, 'Portugal', ['mortgage adviser', 'Hypothekenberater'], ['Lives very happily in a tent in summer', 'Wohnt im Sommer sehr glücklich im Zelt']],
+    ['Olivier Mercier', 52, 'France', ['insurance broker', 'Versicherungsmakler'], ['Has insured his mustache', 'Hat seinen Schnauz versichert']],
+    ['Vreni Aebi', 58, 'Switzerland', ['banknote designer', 'Banknotengestalterin'], ['Hid a tiny marmot where nobody will ever look', 'Hat ein winziges Murmeltier versteckt, wo nie jemand hinschaut']],
   ] satisfies [string, number, string, Text, Text][]
 ).map(toCharacter)
 
@@ -212,8 +240,6 @@ function toCharacter([name, age, country, profession, funFact]: [string, number,
   return { name, age, country, profession, funFact }
 }
 
-const TOURIST_SHARE = 0.12
-
 // roughly how many of a hundred people in Switzerland have which passport, all others share the rest
 const COUNTRY_SHARES: Record<string, number> = {
   Switzerland: 73,
@@ -231,18 +257,31 @@ const COUNTRY_SHARES: Record<string, number> = {
   Eritrea: 0.4,
 }
 
-const OTHER_RESIDENTS = RESIDENTS.filter(({ country }) => !(country in COUNTRY_SHARES))
+/** Everyone in a group, with how likely they are, so that the crowd is as mixed as the country. */
+type Cast = { character: Character; weight: number }[]
 
-/** Picks someone at random, so that the crowd is as mixed as the country. */
-export function pickCharacter(): Character & { isTourist: boolean } {
-  if (Math.random() < TOURIST_SHARE) return { ...pick(TOURISTS), isTourist: true }
-
-  let rest = Math.random() * 100
-  const country = Object.keys(COUNTRY_SHARES).find((name) => (rest -= COUNTRY_SHARES[name]) < 0)
-  const options = country ? RESIDENTS.filter((resident) => resident.country === country) : OTHER_RESIDENTS
-  return { ...pick(options), isTourist: false }
+const CASTS: Record<Group, Cast> = {
+  student: createCast('student'),
+  banker: createCast('banker'),
+  artist: createCast('artist'),
+  tourist: TOURISTS.map((character) => ({ character, weight: 1 })),
+  other: createCast('other'),
 }
 
-function pick<T>(options: T[]) {
-  return options[Math.floor(Math.random() * options.length)]
+function createCast(group: Group): Cast {
+  const members = RESIDENTS.filter(({ profession }) => getGroup(profession[0]) === group)
+  const getOrigin = ({ country }: Character) => (country in COUNTRY_SHARES ? country : 'elsewhere')
+  const knownShare = Object.values(COUNTRY_SHARES).reduce((sum, share) => sum + share, 0)
+  return members.map((character) => {
+    const origin = getOrigin(character)
+    const compatriots = members.filter((member) => getOrigin(member) === origin).length
+    return { character, weight: (COUNTRY_SHARES[origin] ?? 100 - knownShare) / compatriots }
+  })
+}
+
+/** Picks someone from a group at random. */
+export function pickCharacter(group: Group): Character {
+  const cast = CASTS[group]
+  let rest = Math.random() * cast.reduce((sum, { weight }) => sum + weight, 0)
+  return (cast.find(({ weight }) => (rest -= weight) < 0) ?? cast[0]).character
 }

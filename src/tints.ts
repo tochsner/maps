@@ -6,7 +6,7 @@ export const TINTS: Record<VenueKind | Story['kind'] | 'stop' | 'aircraft', stri
   cinema: '#dc2f2f',
   concert: '#7b3fe4',
   stage: '#12877f',
-  legend: '#e0a21e',
+  legend: '#7d5bbe',
   history: '#5c8f4a',
   stop: '#2f7bd6',
   aircraft: '#58a9cf',

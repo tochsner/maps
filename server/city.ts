@@ -7,6 +7,7 @@ import { getFootfall } from './footfall.ts'
 import { getNetwork, type Position } from './network.ts'
 import { getPlaces } from './places.ts'
 import { getDepartures, getTransit } from './transit.ts'
+import { getTunes } from './tunes.ts'
 
 const MAX_WALK_METERS = 1000
 const MAX_CACHED_WALKS = 300
@@ -22,6 +23,8 @@ export const cityRoutes: Record<string, Route> = {
 
   // only in Zurich
   crowds: { maxAgeSeconds: 120, handle: getCrowds },
+
+  tunes: { maxAgeSeconds: 6 * HOUR, handle: getTunes },
 
   departures: {
     maxAgeSeconds: 30,

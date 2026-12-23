@@ -31,6 +31,8 @@ body,
 #root {
   height: 100%;
   margin: 0;
+  /* pulling down moves the map instead of loading the page again */
+  overscroll-behavior: none;
 }
 
 .credits {
@@ -49,6 +51,14 @@ body,
   box-shadow: var(--shadow);
   font: 500 12px/20px Fredoka, system-ui, sans-serif;
   backdrop-filter: blur(14px) saturate(1.4);
+}
+
+.small .credits {
+  /* above the attribution of the base map, which needs two lines */
+  bottom: 62px;
+  max-width: calc(100% - 90px);
+  max-height: 40%;
+  overflow: auto;
 }
 
 .credits summary {
@@ -73,4 +83,29 @@ body,
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* only there to hold the animation of the popup in it */
+.staying,
+.leaving {
+  display: contents;
+}
+
+.leaving > :first-child {
+  animation: popup-leave 0.16s ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes popup-leave {
+  to {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leaving > :first-child {
+    animation: none;
+    opacity: 0;
+  }
 }

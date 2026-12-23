@@ -5,7 +5,7 @@ import type { Text } from '../i18n'
 import type { Position } from './geometry'
 import { getLuck } from './luck'
 import { placeVehicle, type Vehicle } from './vehicles'
-import { createPerson, METERS_PER_DEGREE, LONGITUDE_SCALE, type Figure, type Person } from './walkers'
+import { chooseTaste, createPerson, METERS_PER_DEGREE, LONGITUDE_SCALE, type Figure, type Person } from './walkers'
 import type { VehicleType } from './transit'
 
 const SECOND = 1000
@@ -42,7 +42,7 @@ export function findScenes(scenes: Scene[], now: number, [west, south, east, nor
 }
 
 // how many people get on or off at a stop
-const PASSENGERS: Record<VehicleType, number> = { tram: 5, bus: 3, train: 12, ship: 9, cableway: 2 }
+const PASSENGERS: Record<VehicleType, number> = { tram: 2, bus: 1, train: 5, ship: 4, cableway: 1 }
 const LONGEST_WAIT_MS = 150 * SECOND
 const BOARDING_MS = 4 * SECOND
 
@@ -79,7 +79,7 @@ function createStopScene(vehicle: Vehicle, id: string, time: number, leaving: Te
     if (!body) return []
 
     const doors = body
-    const people = getCast(id, count * 2)
+    const people = getCast(id, count * 2, body[0])
     return people.flatMap((person, i): Figure[] => {
       const luck = (salt: number) => getLuck(person.seed + salt)
       const door = interpolateBody(doors, luck(1))
@@ -115,7 +115,7 @@ function interpolateBody(body: Position[], t: number): Position {
 const QUEUE_MS = 25 * MINUTE
 const ENTRY_MS = 90 * SECOND
 const EXIT_MS = 4 * MINUTE
-const EXIT_COUNT = 40
+const EXIT_COUNT = 18
 
 // people are drawn larger than they are, so they need more room as well
 const QUEUE_GAP_METERS = 3
@@ -158,8 +158,8 @@ export function createVenueScenes(listings: Listing[], minute: number): Scene[] 
 }
 
 function placeQueue(id: string, kind: VenueKind, door: Position, startsAt: number, titles: string[], time: string, now: number) {
-  const count = kind === 'concert' ? 32 : Math.min(12 + 4 * titles.length, 24)
-  const people = getCast(`${id}/in`, count)
+  const count = kind === 'concert' ? 14 : Math.min(5 + 2 * titles.length, 11)
+  const people = getCast(`${id}/in`, count, door)
   const direction = getLuck(people[0].seed) * 2 * Math.PI
   return people.flatMap((person, i) => {
     // concerts have a crowd in front of the door, everyone else stands in line
@@ -178,7 +178,7 @@ function placeQueue(id: string, kind: VenueKind, door: Position, startsAt: numbe
 }
 
 function placeExit(id: string, door: Position, endsAt: number, titles: string[], venue: string, now: number) {
-  return getCast(`${id}/out`, EXIT_COUNT).flatMap((person, i) => {
+  return getCast(`${id}/out`, EXIT_COUNT, door, true).flatMap((person, i) => {
     const start = endsAt + ((EXIT_MS - WALK_MS) * i) / EXIT_COUNT
     const target = move(door, getLuck(person.seed + 1) * 2 * Math.PI, ARRIVAL_METERS)
     const title = titles[i % titles.length]
@@ -224,11 +224,16 @@ type SceneryPerson = Person & { seed: number }
 const MAX_CASTS = 5000
 const casts = new Map<string, SceneryPerson[]>()
 
-/** Returns the people of a scene, who stay the same while the data around them is refreshed. */
-export function getCast(id: string, count: number) {
+/** Returns the people of a scene, who stay the same while the data around them is refreshed. Some who walk have headphones on. */
+export function getCast(id: string, count: number, position: Position, areWalking = false) {
   let cast = casts.get(id)
   if (!cast) {
-    cast = Array.from({ length: count }, () => ({ ...createPerson(), gait: 'walk' as const, seed: Math.random() * 1000 }))
+    cast = Array.from({ length: count }, () => ({
+      ...createPerson(position),
+      taste: areWalking ? chooseTaste() : undefined,
+      gait: 'walk' as const,
+      seed: Math.random() * 1000,
+    }))
     casts.set(id, cast)
     if (casts.size > MAX_CASTS) casts.delete(casts.keys().next().value!)
   }

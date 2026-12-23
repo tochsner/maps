@@ -83,6 +83,7 @@ export function HerePanel({ reach, stops, places, listings, now, onLocate }: Pro
         </button>
       </header>
       {reach.length === 0 && <p>{t('No streets around here. Click on the map to stand somewhere else.', 'Hier gibt es keine Strassen. Klick auf die Karte, um woanders zu stehen.')}</p>}
+      {nearestStops.length > 0 && <h3>{t('Next departures', 'Nächste Abfahrten')}</h3>}
       {nearestStops.map(({ stop, walk }) => (
         <CatchableDepartures key={stop.id} stop={stop} walk={walk} now={now} />
       ))}
@@ -113,7 +114,7 @@ export function HerePanel({ reach, stops, places, listings, now, onLocate }: Pro
         ))}
       </ul>
       {openFoodCount > 0 && (
-        <p>
+        <p className="summary">
           {t(
             `${openFoodCount} places to eat and drink are open within 12 minutes.`,
             `${openFoodCount} Lokale in 12 Minuten Umkreis haben offen.`,
@@ -133,9 +134,9 @@ function CatchableDepartures({ stop, walk, now }: { stop: Stop; walk: number; no
   const catchable = departures?.filter(({ time }) => time >= now + walk * MINUTE).slice(0, DEPARTURE_COUNT)
   return (
     <>
-      <h3>
+      <h4>
         {shortenStopName(stop.name)} <small>{formatWalk(walk)}</small>
-      </h3>
+      </h4>
       {catchable && <Departures departures={catchable} now={now} />}
     </>
   )

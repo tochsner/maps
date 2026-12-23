@@ -4,8 +4,9 @@ import type { Place } from './places'
 import { getCast, move, type Scene } from './scenes'
 import { CHAT_MS, type Figure } from './walkers'
 
-// how many people are around at most, in groups of two
-const MOST_PAIRS = 4
+// how many groups of two are around
+const FEWEST_PAIRS = 1
+const MOST_PAIRS = 2
 
 // around the icon of the place
 const NEAREST_METERS = 5.5
@@ -42,7 +43,7 @@ export function createGuestScenes(places: Place[]): Scene[] {
     const { id, kind, name, isOpen, longitude, latitude } = place
     if (!isOpen || (kind !== 'cafe' && kind !== 'bar' && kind !== 'restaurant')) return []
 
-    const pairs = 2 + Math.floor(getLuck(id % 100_003) * (MOST_PAIRS - 1))
+    const pairs = FEWEST_PAIRS + Math.floor(getLuck(id % 100_003) * (MOST_PAIRS - FEWEST_PAIRS + 1))
     let guests: Figure[] | undefined
     return [
       {
@@ -59,7 +60,7 @@ export function createGuestScenes(places: Place[]): Scene[] {
 }
 
 function seatGuests({ id, kind, longitude, latitude }: Place, pairs: number, doings: Text[]): Figure[] {
-  const people = getCast(`guests/${id}`, pairs * 2)
+  const people = getCast(`guests/${id}`, pairs * 2, [longitude, latitude])
   return people.map((person, i) => {
     const isFirst = i % 2 === 0
     const { seed } = people[i - (i % 2)]

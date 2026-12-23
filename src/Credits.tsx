@@ -1,21 +1,6 @@
 import type { ReactNode } from 'react'
 import { t } from './i18n'
-
-const SONGS = [
-  'Bossa Antigua',
-  'Lobby Time',
-  'Backbay Lounge',
-  'George Street Shuffle',
-  'Smooth Lovin',
-  'Samba Isobel',
-  'Airport Lounge',
-  'Local Forecast - Elevator',
-  'Shades of Spring',
-  'Cool Vibes',
-  'Backed Vibes Clean',
-  'Dances and Dames',
-  'Bass Vibes',
-]
+import { SONGS } from './sound/songs'
 
 /** Names everyone whose data and recordings are used, as their licenses ask for. */
 export function Credits() {
@@ -54,10 +39,13 @@ export function Credits() {
           <Source url="https://kinocheck.com/">KinoCheck</Source>
         </Credit>
         <Credit label={t('Music', 'Musik')}>
-          {SONGS.map((song) => `“${song}”`).join(', ')} {t('by', 'von')}{' '}
+          {SONGS.map(({ title }) => `“${title}”`).join(', ')} {t('by', 'von')}{' '}
           <Source url="https://incompetech.com/">Kevin MacLeod (incompetech.com)</Source>
           {t(', shortened, licensed under ', ', gekürzt, lizenziert unter ')}
           <Source url="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</Source>
+        </Credit>
+        <Credit label={t('Songs in the headphones', 'Lieder in den Kopfhörern')}>
+          {t('previews provided courtesy of', 'Hörproben von')} <Source url="https://music.apple.com/">iTunes</Source>
         </Credit>
         <Credit label={t('Recordings', 'Aufnahmen')}>jackthemurray, earthcalling, <Source url="https://bigsoundbank.com/">BigSoundBank</Source> {t('(public domain)', '(gemeinfrei)')}</Credit>
       </ul>

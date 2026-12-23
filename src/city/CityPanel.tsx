@@ -11,6 +11,8 @@ const LANGUAGES: Record<Language, string> = { en: 'English', de: 'Deutsch' }
 
 type Props = {
   city: City
+  /** Leaves out everything but the city and the time. */
+  isSmall: boolean
   weather: CurrentWeather | null
   now: number
   vehicles: Vehicle[]
@@ -25,13 +27,13 @@ type Props = {
 }
 
 /** Sums up the city at this moment. The settings go below as children. */
-export function CityPanel({ city, weather, now, vehicles, walkerCount, openPlaceCount, aircraftCount, idea, ...props }: Props) {
+export function CityPanel({ city, isSmall, weather, now, vehicles, walkerCount, openPlaceCount, aircraftCount, idea, ...props }: Props) {
   const movingCount = vehicles.filter((vehicle) => getCurrentLeg(vehicle, now)).length
 
   const language = useLanguage()
 
-  return (
-    <section className="city-panel">
+  const header = (
+    <>
       <nav>
         {CITIES.map((other) => (
           <button key={other.id} type="button" aria-pressed={other.id === city.id} onClick={() => props.onVisit(other)}>
@@ -39,22 +41,40 @@ export function CityPanel({ city, weather, now, vehicles, walkerCount, openPlace
           </button>
         ))}
       </nav>
-      <p className="greeting">{getGreeting(city, now)}</p>
       <h1>
         {getCityName(city)} <time>{formatTime(now)}</time>
       </h1>
+    </>
+  )
+  if (isSmall) {
+    return (
+      <section className="city-panel">
+        {header}
+        <small>{t('Best on a tablet or computer', 'Am besten auf Tablet oder Computer')}</small>
+      </section>
+    )
+  }
+  return (
+    <section className="city-panel">
+      {header}
+      <p className="greeting">{getGreeting(city, now)}</p>
       {weather && (
-        <p>
-          {Math.round(weather.temperature)} °C, {t('feels like', 'gefühlt')} {Math.round(weather.feelsLike)} °C
-          <br />
-          {weather.isRaining ? t('Raining', 'Regen') : t('Dry', 'Trocken')}
-          {weather.lakeTemperature !== undefined && ` · ${t('lake', 'See')} ${Math.round(weather.lakeTemperature)} °C`}
-        </p>
+        <div className="weather">
+          <strong>{Math.round(weather.temperature)}°</strong>
+          <p>
+            {weather.isRaining ? t('Raining', 'Regen') : t('Dry', 'Trocken')}
+            <small>
+              {t('Feels like', 'Gefühlt')} {Math.round(weather.feelsLike)}°
+              {weather.lakeTemperature !== undefined && ` · ${t('lake', 'See')} ${Math.round(weather.lakeTemperature)}°`}
+            </small>
+          </p>
+        </div>
       )}
+      <h2>{t('Right now', 'Gerade jetzt')}</h2>
       <dl>
-        <Count value={movingCount} label={t('trams, buses and trains moving', 'Trams, Busse und Züge unterwegs')} />
-        <Count value={roundEstimate(walkerCount)} label={t('people walking in view', 'Menschen im Bild zu Fuss unterwegs')} isEstimate />
-        <Count value={openPlaceCount} label={t('places to eat and drink open', 'offene Restaurants, Cafés und Bars')} />
+        <Count value={movingCount} label={t('trams, buses and trains', 'Trams, Busse und Züge')} />
+        <Count value={roundEstimate(walkerCount)} label={t('people on foot in view', 'Menschen zu Fuss im Bild')} isEstimate />
+        <Count value={openPlaceCount} label={t('open places to eat and drink', 'offene Lokale')} />
         <Count value={aircraftCount} label={t('aircraft overhead', 'Flugzeuge am Himmel')} />
       </dl>
       {idea && (

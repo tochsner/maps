@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { pickCharacter, type Character } from './characters'
+import { pickGroup } from './groups'
 import type { Position } from './geometry'
 import { placeVehicle, type Vehicle } from './vehicles'
 
@@ -52,7 +53,8 @@ export function useRide(vehicles: Vehicle[], moveCamera: MoveCamera) {
 
   const start = useCallback((boarded: Vehicle) => {
     isBoarding.current = true
-    setRide({ vehicle: boarded, neighbor: pickCharacter(), isWatching: true })
+    const seat = placeVehicle(boarded, Date.now(), 0)?.center
+    setRide({ vehicle: boarded, neighbor: pickCharacter(seat ? pickGroup(seat) : 'other'), isWatching: true })
   }, [])
   const stop = useCallback(() => setRide(null), [])
   const lookAround = useCallback(() => setRide((current) => (current?.isWatching ? { ...current, isWatching: false } : current)), [])

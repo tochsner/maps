@@ -10,7 +10,7 @@ import { Soundscape } from './Soundscape'
 
 const UPDATE_MS = 500
 
-// music and trailers come first
+// concerts, trailers and headphones come first
 const DUCKED = 0.12
 
 // how far bells carry
@@ -23,7 +23,8 @@ type Options = {
   onMusic: (place: Place | null) => void
   /** From 0 to 2, where 1 is the usual one. */
   volume: number
-  isVideoPlaying: boolean
+  /** Whether something else plays, for which everything around gets quiet. */
+  isHushed: boolean
   viewport: Viewport | null
   map: RefObject<MapRef | null>
   places: Place[]
@@ -54,12 +55,12 @@ export function useSoundscape(options: Options) {
       soundscape ??= new Soundscape()
       soundscape.setActive(!document.hidden)
 
-      const { viewport, map, places, vehicles, stations, rain, windSpeed, volume, isVideoPlaying } = latest.current
+      const { viewport, map, places, vehicles, stations, rain, windSpeed, volume, isHushed } = latest.current
       if (!viewport) return
       const mix = getMix({ viewport, map: map.current?.getMap(), places, vehicles, stations, rain, windSpeed })
       soundscape.setMix(mix)
-      onMusic(volume > 0 && !isVideoPlaying ? findMusicSource(viewport, places) : null)
-      soundscape.setVolume(volume * (isVideoPlaying ? DUCKED : 1))
+      onMusic(volume > 0 && !isHushed ? findMusicSource(viewport, places) : null)
+      soundscape.setVolume(volume * (isHushed ? DUCKED : 1))
       planned = planBells(soundscape, viewport, planned)
     }
     const timer = setInterval(update, UPDATE_MS)

@@ -3,15 +3,14 @@ import type { Listing } from '../events/useListings'
 import { t, untranslated, type Text } from '../i18n'
 import { getPersonTint, getTintedPanel, TINTS } from '../tints'
 import type { Aircraft } from './aircraft'
-import { describeOrigin } from './countries'
 import { translateCuisine } from './cuisines'
+import { describeActivity, describeBackground, describeTraits, type Fact } from './describePerson'
 import { describeTrip } from './describeVehicle'
-import { getDestination } from './destinations'
 import { formatTime } from './format'
 import { PLACE_COLORS } from './placeIcons'
 import type { Dish, Place, PlaceKind } from './places'
 import type { PlacedVehicle } from './vehicles'
-import { getRemainingMeters, type Figure, type Gait, type Walker } from './walkers'
+import type { Figure, Walker } from './walkers'
 
 const KIND_NAMES: Record<PlaceKind, Text> = {
   restaurant: untranslated('Restaurant'),
@@ -27,58 +26,62 @@ const KIND_NAMES: Record<PlaceKind, Text> = {
 const DAY_MS = 86_400_000
 
 /** Describes the vehicle, aircraft, place or person under the cursor. */
-export function getTooltip({ layer, object }: PickingInfo, places: Place[], listings: Listing[], riddenId?: string) {
+export function getTooltip(info: PickingInfo, places: Place[], listings: Listing[], riddenId?: string) {
+  const { layer, object } = info
   if (!object) return null
+  const createTooltip = (html: string, tint: string) => ({
+    html,
+    className: 'tooltip',
+    style: { backgroundColor: getTintedPanel(tint), translate: getShift(info) },
+  })
   switch (layer?.id) {
     case 'places':
-      return createTooltip(describePlace(object), PLACE_COLORS[(object as Place).kind])
+      return createTooltip(formatText(describePlace(object)), PLACE_COLORS[(object as Place).kind])
     case 'vehicles':
-      return createTooltip(describeVehicle(object, riddenId), (object as PlacedVehicle).vehicle.trip.color)
+      return createTooltip(formatText(describeVehicle(object, riddenId)), (object as PlacedVehicle).vehicle.trip.color)
     case 'walkers':
       return createTooltip(describePerson(object, places, listings), getPersonTint(getPerson(object).character.name))
     case 'aircraft':
-      return createTooltip(describeAircraft(object), TINTS.aircraft)
+      return createTooltip(formatText(describeAircraft(object)), TINTS.aircraft)
     default:
       return null
   }
 }
 
-function createTooltip(text: string, tint: string) {
-  return { text, className: 'tooltip', style: { backgroundColor: getTintedPanel(tint) } }
+/** Lets a tooltip open towards the middle of the map, so that it does not run over the edge. */
+function getShift({ x, y, viewport }: PickingInfo) {
+  if (!viewport) return '0 0'
+  return `${x > viewport.width / 2 ? '-100%' : '0'} ${y > viewport.height / 2 ? '-100%' : '0'}`
+}
+
+/** Makes the first line of a text its title. */
+function formatText(text: string) {
+  const [title, ...lines] = text.split('\n')
+  return `<h3>${escape(title)}</h3><p>${escape(lines.join('\n'))}</p>`
+}
+
+/** Keeps names from the internet from being read as HTML. */
+function escape(text: string) {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 }
 
 function getPerson(object: Walker | Figure) {
   return 'person' in object ? object.person : object
 }
 
-const GAIT_NAMES: Record<Gait, Text> = {
-  stroll: ['Strolling', 'Schlendert'],
-  walk: ['Walking', 'Geht'],
-  hurry: ['Hurrying', 'Eilt'],
-  jog: ['Jogging', 'Joggt'],
-  cycle: ['Cycling', 'Fährt Velo'],
-}
-
 /** Describes someone, who is a dot from afar and a figure from nearby. */
 function describePerson(object: Walker | Figure, places: Place[], listings: Listing[]) {
-  const { person, doing, chat } = 'person' in object ? object : { person: object }
-  const { name, age, country, funFact } = person.character
-  const profession = t(...person.character.profession)
+  const person = getPerson(object)
+  const { name, age } = person.character
+  const activity = describeActivity(object, places, listings)
+  const facts = [...(activity ? [activity] : []), ...describeTraits(person)]
   const isFollowed = 'street' in person && (person as Walker).course.kind === 'journey'
-  const hint = isFollowed ? '' : `\n${t('Click to follow', 'Klicken zum Folgen')}`
-  const activity = doing ? t(...doing) : (chat ? t('Has just met a friend', 'Hat gerade jemanden getroffen') : 'street' in person ? describeGoal(person as Walker, places, listings) : '')
-  return `${name}, ${age}\n${describeOrigin(country)}${person.isTourist ? t(', on vacation', ', in den Ferien') : ''}\n${profession[0].toUpperCase()}${profession.slice(1)}\n${activity}\n★ ${t(...funFact)}${hint}`
+  const hint = isFollowed ? '' : `<footer>${t('Click to follow', 'Klicken zum Folgen')}</footer>`
+  return `<h3>${escape(name)} <small>${age}</small></h3><p>${escape(describeBackground(person))}</p><dl>${facts.map(formatFact).join('')}</dl>${hint}`
 }
 
-function describeGoal(walker: Walker, places: Place[], listings: Listing[]) {
-  const destination = getDestination(walker, places, listings)
-  const event = destination?.event && `\n${destination.event.title}, ${destination.event.time}`
-  const [gait, germanGait] = GAIT_NAMES[walker.gait]
-  if (!destination) return t(`${gait} home`, `${germanGait} nach Hause`)
-  const [name, germanName] = destination.name
-  const hasArrived = walker.course.kind === 'journey' && getRemainingMeters(walker, Date.now()) <= 0
-  if (hasArrived) return `${t(`Arrived: ${name}`, `Angekommen: ${germanName}`)}${event ?? ''}`
-  return `${t(`${gait} to ${name} tonight`, `${germanGait} · Ziel heute Abend: ${germanName}`)}${event ?? ''}`
+function formatFact({ label, value, detail }: Fact) {
+  return `<dt>${escape(label)}</dt><dd>${escape(value)}${detail ? `<small>${escape(detail)}</small>` : ''}</dd>`
 }
 
 function describePlace({ name, germanName = name, kind, cuisine, isOpen, changesAt, dishes }: Place) {
